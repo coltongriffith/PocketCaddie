@@ -31,6 +31,9 @@ PC.storage = (function () {
     daily: {},          // 'YYYY-MM-DD' -> best score (relative to par)
     dailyStreak: 0,
     lastDaily: '',
+    pb: {},             // courseId -> best quick-run score
+    hotStreak: 0,       // consecutive under-par quick runs
+    botsBeaten: {},     // botId -> true
     stats: { runs: 0, best: null, aces: 0 },
   };
 

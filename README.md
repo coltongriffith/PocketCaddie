@@ -28,12 +28,14 @@ Then open `http://localhost:8080`. It also works opened directly as a file (`ind
   - 🏖️ **Sand Cutter** — bunkers don't slow you (only dealt when there's sand)
   - 🧭 **Wind Read** — live true-trajectory preview while aiming
 - **3-hole runs.** Procedurally generated from six hole archetypes (fairway, dogleg, water carry, pinball alley, ice rink, slalom squeeze), with difficulty ramping inside the run.
+- **Versus mode.** Match play against three AI caddies of escalating skill — 🐢 Putt-Putt Pete, 🤖 Birdie Bot, 🦅 Ace Iverson. Bots plan by *simulating candidate shots with the real physics engine* and execute with skill-based noise; their turn plays out as an animated ghost ball. Win holes, win the match, win the wager. Beat one to unlock the next.
 - **Hazards.** Sand, water/lava (+1 penalty), ice, slopes, bumpers, *moving* bumpers, and per-hole wind that pushes every rolling ball.
 - **Economy.** Coins for finishing holes, big bonuses for birdies/eagles/aces and under-par runs. Spend them in the Pro Shop on:
   - **Balls** with real physics differences (bouncier, wind-resistant, lower friction, bigger cup sweet-spot)
   - **Trails** (cosmetic: flame, rainbow, bubbles)
   - **Courses** — 5 themes that change palette, hazard mix, and physics (Lunar Links has low traction and brutal solar wind)
 - **Daily Challenge.** Seeded from the calendar date, so everyone on Earth gets the same 3 holes. Tracks your best score per day and your completion streak. Wordle, but golf.
+- **Retention hooks.** Per-course personal bests ("Course best: -2 — tied it!"), hot-streak coin multipliers for consecutive under-par runs, splash-free bonuses, near-miss feedback ("Lipped out!"), screen shake, and haptics on mobile.
 
 Everything persists in `localStorage` — fully offline.
 
@@ -49,7 +51,8 @@ Plain ES5-compatible scripts under a single `PC` namespace, loaded in order — 
 | `js/cards.js` | Caddie card definitions & dealing |
 | `js/themes.js` | 5 course themes: palette, hazard weights, physics flavor |
 | `js/holes.js` | Procedural hole generator (6 templates + sanitizer) |
-| `js/physics.js` | Ball sim: friction surfaces, wind, slopes, collisions, cup, all card effects |
+| `js/physics.js` | Ball sim: friction surfaces, wind, slopes, collisions, cup, all card effects, shot simulator |
+| `js/bot.js` | Versus AI: plans shots via physics simulation, executes with skill noise |
 | `js/render.js` | Canvas renderer: course, hazards, particles, aim UI |
 | `js/ui.js` | DOM screens: HUD, card picker, shop, scorecard |
 | `js/main.js` | State machine, input, run/economy logic, game loop |
@@ -61,8 +64,8 @@ The world is a fixed 720×1080 logical space scaled to any screen, so the same h
 The offline game is structured so the online features bolt on cleanly:
 
 - **Leaderboards** — daily runs are already deterministic per date; submitting `{date, score, strokes[]}` to any tiny backend is enough.
-- **Ghost balls** — record `{t, x, y}` samples per shot during a run, replay a friend's ghost translucently.
-- **Async match play** — share a seed; both players play the same generated holes whenever they want.
+- **Ghost balls** — record `{t, x, y}` samples per shot during a run, replay a friend's ghost translucently. The Versus mode's ghost-ball turn (an opponent playing shots on the same hole after you) is exactly this structure — swap the bot's planner for a recorded shot list and it's online async play.
+- **Async match play** — share a seed; both players play the same generated holes whenever they want. Match-play scoring, HUD, and results are already built for Versus.
 - **Weekly tournaments** — a seed + a rules modifier (e.g. "all wind doubled", "magnet always on").
 
 ## Mobile

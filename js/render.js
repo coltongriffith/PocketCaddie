@@ -198,16 +198,40 @@ PC.render = (function () {
     ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.stroke();
   }
 
+  function drawGhost(ctx, G) {
+    if (!G.botSim || G.botHidden) return;
+    const b = G.botSim.ball;
+    const r = PC.physics.ballRadius();
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.arc(b.x + 2, b.y + 3, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#cfd4ff';
+    ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(40,40,80,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+
   function drawAim(ctx, G) {
     const aim = G.aim;
     if (!aim || aim.power <= 0.02) return;
     const ball = G.sim.ball;
     const len = 60 + aim.power * 240;
+    const maxed = aim.power >= 0.999;
 
-    // power ring
-    ctx.strokeStyle = `rgba(255,255,255,0.35)`;
-    ctx.lineWidth = 4;
+    // power ring (gold at full power)
+    ctx.strokeStyle = maxed ? 'rgba(255,217,94,0.95)' : 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = maxed ? 5 : 4;
     ctx.beginPath(); ctx.arc(ball.x, ball.y, 26, -Math.PI / 2, -Math.PI / 2 + aim.power * Math.PI * 2); ctx.stroke();
+
+    // power readout
+    ctx.font = '700 26px -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = maxed ? '#ffd95e' : 'rgba(255,255,255,0.9)';
+    ctx.fillText(`${Math.round(aim.power * 100)}%`, ball.x, ball.y - 42);
 
     if (G.shotCard === 'windread' && aim.previewPts && aim.previewPts.length) {
       ctx.fillStyle = 'rgba(140,220,255,0.9)';
@@ -279,12 +303,16 @@ PC.render = (function () {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.fillStyle = G.theme.colors.sky;
     ctx.fillRect(0, 0, G.canvas.width / view.dpr, G.canvas.height / view.dpr);
-    ctx.translate(view.ox, view.oy);
+    const shake = G.shake || 0;
+    const sx = shake > 0 ? (Math.random() * 2 - 1) * shake * 9 : 0;
+    const sy = shake > 0 ? (Math.random() * 2 - 1) * shake * 9 : 0;
+    ctx.translate(view.ox + sx, view.oy + sy);
     ctx.scale(view.scale, view.scale);
 
     drawCourse(ctx, G);
     drawWind(ctx, G);
     drawFx(ctx, G);
+    drawGhost(ctx, G);
     drawBall(ctx, G);
     drawAim(ctx, G);
 

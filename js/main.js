@@ -18,21 +18,32 @@ PC.todayKey = function () {
     view: { scale: 1, ox: 0, oy: 0, dpr: 1 },
     save: PC.storage.load(),
     state: 'menu',        // menu | playing | results
-    sub: null,            // pick | aim | roll | sunk | done
+    sub: null,            // pick | aim | roll | sunk | bot | botdone | done
     run: null,
     sim: null,
     theme: null,
     aim: null,
     fx: [],
+    shake: 0,
     shotCard: null,       // card id active for the current shot
     mulligan: { charged: false },
     preShot: null,        // { x, y, strokes } snapshot for water reset + mulligan
     ballHidden: false,
+    botSim: null,         // ghost opponent sim during versus turns
+    botHidden: false,
+    botStrokes: 0,
+    botPre: null,
     dealtCards: null,
     cardRng: PC.rng.random(),
   };
   G.ctx = G.canvas.getContext('2d');
   PC.audio.setEnabled(G.save.sound);
+
+  function vibrate(pattern) {
+    if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+  }
+
+  function addShake(v) { G.shake = Math.max(G.shake, v); }
 
   // ---------- View / resize ----------
 
@@ -49,14 +60,6 @@ PC.todayKey = function () {
   }
   window.addEventListener('resize', resize);
   resize();
-
-  function toWorld(e) {
-    const rect = G.canvas.getBoundingClientRect();
-    return {
-      x: (e.clientX - rect.left - G.view.ox) / G.view.scale,
-      y: (e.clientY - rect.top - G.view.oy) / G.view.scale,
-    };
-  }
 
   // ---------- Run lifecycle ----------
 
@@ -82,8 +85,16 @@ PC.todayKey = function () {
       strokes: 0,
       scores: [],
       coins: 0,
+      penalties: 0,
       notes: [],
     };
+    if (mode === 'versus') {
+      G.run.botId = PC.bot.nextOpponent(G.save);
+      G.run.holesWon = { p: 0, b: 0 };
+      G.run.botScores = [];
+      const bot = PC.BOTS[G.run.botId];
+      setTimeout(() => ui.toast(`⚔️ Match play vs ${bot.icon} ${bot.name} — "${bot.taunt}"`, 2400), 500);
+    }
     G.theme = PC.THEMES[themeId];
     G.state = 'playing';
     ui.showScreen(null);
@@ -108,6 +119,8 @@ PC.todayKey = function () {
     G.mulligan.charged = false;
     G.preShot = null;
     G.ballHidden = false;
+    G.botSim = null;
+    G.botHidden = false;
     G.fx = [];
     G.aim = null;
     ui.show($('btn-mulligan'), false);
@@ -136,6 +149,8 @@ PC.todayKey = function () {
     PC.physics.shoot(G.sim, dirx, diry, power);
     G.sub = 'roll';
     PC.audio.hit(power);
+    vibrate(8);
+    if (power > 0.85) addShake(0.25);
     ui.updateHud(G);
   }
 
@@ -155,11 +170,18 @@ PC.todayKey = function () {
     }
   }
 
+  // ball-shrinking-into-cup effect
+  function spawnSinkAnim(cup, color) {
+    G.fx.push({ kind: 'dot', x: cup.x, y: cup.y, vx: 0, vy: 0, r: 10, color: color || '#ffffff', life: 0.35, maxLife: 0.35 });
+  }
+
   function handleEvents() {
     for (const ev of G.sim.events) {
       if (ev.type === 'bounce') { PC.audio.bounce(); }
       else if (ev.type === 'bumper') {
         PC.audio.bumper();
+        addShake(0.35);
+        vibrate(6);
         spawnFx(G.sim.ball.x, G.sim.ball.y, '#ffd95e', 6);
       }
       else if (ev.type === 'splash') onWater(ev);
@@ -171,18 +193,28 @@ PC.todayKey = function () {
 
   function onWater(ev) {
     PC.audio.splash();
+    vibrate(25);
     spawnFx(ev.x, ev.y, G.theme.colors.waterHi, 14);
     spawnFx(ev.x, ev.y, '#ffffff', 6, 'ring');
     G.run.strokes++; // penalty stroke
-    const name = G.theme.waterName;
-    ui.toast(`Into ${name}! +1 penalty`);
+    G.run.penalties++;
+    ui.toast(`Into ${G.theme.waterName}! +1 penalty`);
     G.sim.ball.x = G.preShot.x;
     G.sim.ball.y = G.preShot.y;
     afterShotSettled();
   }
 
+  const NEAR_MISS = ['So close!', 'Lipped out!', 'Inches away!', 'Heartbreaker!'];
+
   function onStop(ev) {
     if (ev.sand) PC.audio.sand();
+    const hole = G.sim.hole;
+    const d = Math.hypot(G.sim.ball.x - hole.cup.x, G.sim.ball.y - hole.cup.y);
+    if (d < 75 && d > hole.cupR) {
+      ui.toast(NEAR_MISS[Math.floor(Math.random() * NEAR_MISS.length)]);
+      PC.audio.almost();
+      vibrate([10, 30, 10]);
+    }
     afterShotSettled();
   }
 
@@ -203,7 +235,10 @@ PC.todayKey = function () {
 
   function onSink() {
     PC.audio.sink();
+    vibrate([20, 40, 30]);
+    addShake(0.5);
     const hole = G.sim.hole;
+    spawnSinkAnim(hole.cup, (PC.BALLS[G.save.ball] || PC.BALLS.standard).color);
     spawnFx(hole.cup.x, hole.cup.y, '#ffd95e', 18);
     spawnFx(hole.cup.x, hole.cup.y, '#ffffff', 10, 'ring');
     G.ballHidden = true;
@@ -228,16 +263,23 @@ PC.todayKey = function () {
   }
 
   function finishHole(strokes) {
-    if (G.sub === 'done') return;
+    if (G.sub === 'done' || G.sub === 'bot' || G.sub === 'botdone') return;
     G.sub = 'done';
     const hole = G.sim.hole;
     G.run.scores.push({ par: hole.par, strokes });
-    const c = holeCoins(hole.par, strokes);
-    G.run.coins += c;
+    G.run.coins += holeCoins(hole.par, strokes);
     if (strokes === 1) {
       G.save.stats.aces++;
       G.run.notes.push('Ace bonus!');
     }
+    if (G.run.mode === 'versus') {
+      startBotTurn();
+      return;
+    }
+    advanceHole();
+  }
+
+  function advanceHole() {
     if (G.run.holeIndex < 2) {
       G.run.holeIndex++;
       loadHole();
@@ -246,18 +288,127 @@ PC.todayKey = function () {
     }
   }
 
+  // ---------- Versus: the bot's turn ----------
+
+  function startBotTurn() {
+    G.sub = 'bot';
+    ui.hideCards();
+    ui.show($('btn-mulligan'), false);
+    const hole = G.sim.hole;
+    const bot = PC.BOTS[G.run.botId];
+    G.botSim = {
+      hole,
+      theme: G.theme,
+      ballSpec: PC.BALLS.standard,
+      card: null,
+      time: G.sim.time,
+      events: [],
+      ball: { x: hole.tee.x, y: hole.tee.y, vx: 0, vy: 0, moving: false, bounces: 0 },
+    };
+    G.botHidden = false;
+    G.botStrokes = 0;
+    G.botPre = null;
+    ui.toast(`${bot.icon} ${bot.name}'s turn`, 1500);
+    scheduleBotShot(1100);
+  }
+
+  function scheduleBotShot(delay) {
+    setTimeout(() => {
+      if (G.state !== 'playing' || G.sub !== 'bot' || !G.botSim) return;
+      const bot = PC.BOTS[G.run.botId];
+      const plan = PC.bot.planShot(G.botSim, bot.skill, G.cardRng);
+      G.botPre = { x: G.botSim.ball.x, y: G.botSim.ball.y };
+      G.botStrokes++;
+      PC.physics.shoot(G.botSim, Math.cos(plan.ang), Math.sin(plan.ang), plan.pow);
+      PC.audio.hit(plan.pow * 0.6);
+    }, delay);
+  }
+
+  function botShotDone() {
+    const hole = G.sim.hole;
+    if (G.botStrokes >= hole.par + 4) {
+      ui.toast(`${PC.BOTS[G.run.botId].icon} picks up`);
+      resolveVersusHole(hole.par + 4);
+    } else {
+      scheduleBotShot(700);
+    }
+  }
+
+  function handleBotEvents() {
+    const bot = PC.BOTS[G.run.botId];
+    for (const ev of G.botSim.events) {
+      if (ev.type === 'bounce') PC.audio.bounce();
+      else if (ev.type === 'bumper') { PC.audio.bumper(); spawnFx(G.botSim.ball.x, G.botSim.ball.y, '#cfd4ff', 5); }
+      else if (ev.type === 'splash') {
+        PC.audio.splash();
+        spawnFx(ev.x, ev.y, G.theme.colors.waterHi, 10);
+        G.botStrokes++;
+        ui.toast(`${bot.icon} found ${G.theme.waterName}! +1`);
+        G.botSim.ball.x = G.botPre.x;
+        G.botSim.ball.y = G.botPre.y;
+        botShotDone();
+      }
+      else if (ev.type === 'sink') {
+        PC.audio.sink();
+        spawnSinkAnim(G.sim.hole.cup, '#cfd4ff');
+        spawnFx(G.sim.hole.cup.x, G.sim.hole.cup.y, '#cfd4ff', 12);
+        G.botHidden = true;
+        resolveVersusHole(G.botStrokes);
+      }
+      else if (ev.type === 'stop') botShotDone();
+    }
+    G.botSim.events.length = 0;
+  }
+
+  function resolveVersusHole(botStrokes) {
+    if (G.sub === 'botdone') return;
+    G.sub = 'botdone';
+    G.run.botScores.push({ par: G.sim.hole.par, strokes: botStrokes });
+    const ps = G.run.scores[G.run.scores.length - 1].strokes;
+    let msg, color;
+    if (ps < botStrokes) { G.run.holesWon.p++; msg = 'HOLE WON'; color = '#9dffb0'; PC.audio.coin(); }
+    else if (ps > botStrokes) { G.run.holesWon.b++; msg = 'HOLE LOST'; color = '#ff8a8a'; }
+    else { msg = 'HALVED'; color = '#ffffff'; }
+    ui.sinkBanner(msg, color);
+    ui.updateHud(G);
+    setTimeout(advanceHole, 1400);
+  }
+
+  // ---------- Run end ----------
+
   function finishRun() {
     const total = G.run.scores.reduce((s, x) => s + (x.strokes - x.par), 0);
-    const notes = [`${G.run.scores.length} holes`];
+    const notes = [];
+    let outcomeTitle = null;
     if (G.run.notes.length) notes.push(...G.run.notes);
     if (total < 0) { G.run.coins += 25; notes.push('Under par +25'); }
+    if (G.run.penalties === 0) { G.run.coins += 15; notes.push('Splash-free +15'); }
+
+    if (G.run.mode === 'quick') {
+      if (total < 0) {
+        G.save.hotStreak++;
+        if (G.save.hotStreak > 1) {
+          const bonus = Math.min(G.save.hotStreak * 5, 25);
+          G.run.coins += bonus;
+          notes.push(`🔥 Hot streak x${G.save.hotStreak} +${bonus}`);
+        }
+      } else {
+        G.save.hotStreak = 0;
+      }
+      const pb = G.save.pb[G.run.themeId];
+      if (pb === undefined || total < pb) {
+        G.save.pb[G.run.themeId] = total;
+        notes.push('🏆 New course best!');
+      } else {
+        notes.push(`Course best: ${ui.scoreLabel(pb)}${total === pb ? ' — tied it!' : ''}`);
+      }
+    }
 
     if (G.run.mode === 'daily') {
       const key = PC.todayKey();
       if (G.save.daily[key] === undefined) {
         G.run.coins += 50;
         notes.push('First daily +50');
-        // streak: consecutive calendar days
         const yest = new Date(Date.now() - 86400000);
         const ymm = String(yest.getMonth() + 1).padStart(2, '0');
         const ydd = String(yest.getDate()).padStart(2, '0');
@@ -271,22 +422,48 @@ PC.todayKey = function () {
       }
     }
 
+    if (G.run.mode === 'versus') {
+      const bot = PC.BOTS[G.run.botId];
+      const { p, b } = G.run.holesWon;
+      if (p > b) {
+        G.run.coins += bot.reward;
+        notes.push(`Match won +${bot.reward}`);
+        if (!G.save.botsBeaten[G.run.botId]) {
+          G.save.botsBeaten[G.run.botId] = true;
+          const next = PC.bot.nextOpponent(G.save);
+          if (!G.save.botsBeaten[next]) notes.push(`${PC.BOTS[next].icon} ${PC.BOTS[next].name} awaits…`);
+        }
+        outcomeTitle = `You beat ${bot.name}!`;
+        PC.audio.win();
+      } else if (p === b) {
+        G.run.coins += 15;
+        notes.push('Drawn match +15');
+        outcomeTitle = `Drew with ${bot.name}`;
+      } else {
+        G.run.coins += 5;
+        notes.push('Consolation +5');
+        outcomeTitle = `${bot.name} takes it`;
+        PC.audio.lose();
+      }
+    }
+
     G.save.coins += G.run.coins;
     G.save.stats.runs++;
     if (G.save.stats.best === null || total < G.save.stats.best) G.save.stats.best = total;
     PC.storage.persist(G.save);
-    PC.audio.coin();
+    if (G.run.mode !== 'versus') PC.audio.coin();
 
     G.state = 'results';
     ui.show($('hud'), false);
     ui.hideCards();
-    ui.buildResults(G, { coins: G.run.coins, notes });
+    ui.buildResults(G, { coins: G.run.coins, notes, outcomeTitle });
   }
 
   function quitRun() {
     G.state = 'menu';
     G.run = null;
     G.sim = null;
+    G.botSim = null;
     ui.show($('hud'), false);
     ui.hideCards();
     ui.show($('btn-mulligan'), false);
@@ -311,13 +488,19 @@ PC.todayKey = function () {
   });
 
   // ---------- Aiming input ----------
+  // Power is normalized to the screen's short side so full power is always
+  // physically reachable; pulling past max keeps adjusting the angle.
 
   let drag = null;
+
+  function pullMax() {
+    return Math.min(Math.max(Math.min(window.innerWidth, window.innerHeight) * 0.5, 180), 420);
+  }
 
   G.canvas.addEventListener('pointerdown', (e) => {
     PC.audio.unlock();
     if (G.state !== 'playing' || G.sub !== 'aim') return;
-    drag = { sx: e.clientX, sy: e.clientY, id: e.pointerId };
+    drag = { sx: e.clientX, sy: e.clientY, id: e.pointerId, max: pullMax(), maxed: false };
     G.canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
@@ -327,8 +510,10 @@ PC.todayKey = function () {
     const dx = drag.sx - e.clientX;
     const dy = drag.sy - e.clientY;
     const len = Math.hypot(dx, dy);
-    const power = Math.min(len / 260, 1);
     if (len < 4) { G.aim = null; return; }
+    const power = Math.min(len / drag.max, 1);
+    if (power >= 0.999 && !drag.maxed) { drag.maxed = true; vibrate(12); }
+    if (power < 0.999) drag.maxed = false;
     const dirx = dx / len, diry = dy / len;
     G.aim = { dirx, diry, power, previewPts: null };
     if (G.shotCard === 'windread' && power > 0.05) {
@@ -352,6 +537,7 @@ PC.todayKey = function () {
 
   $('btn-play').addEventListener('click', () => { PC.audio.unlock(); PC.audio.tap(); startRun('quick'); });
   $('btn-daily').addEventListener('click', () => { PC.audio.unlock(); PC.audio.tap(); startRun('daily'); });
+  $('btn-versus').addEventListener('click', () => { PC.audio.unlock(); PC.audio.tap(); startRun('versus'); });
   $('btn-shop').addEventListener('click', () => { PC.audio.tap(); ui.buildShop(G, 'balls'); ui.showScreen('shop'); });
   $('btn-help').addEventListener('click', () => { PC.audio.tap(); ui.showScreen('help'); });
   $('btn-quit').addEventListener('click', quitRun);
@@ -380,6 +566,7 @@ PC.todayKey = function () {
 
     if (G.state === 'playing' && G.sim) {
       G.sim.time += dt;
+      G.shake = Math.max(0, G.shake - dt * 2.2);
 
       if (G.sub === 'roll') {
         PC.physics.step(G.sim, dt);
@@ -401,6 +588,12 @@ PC.todayKey = function () {
             life: 0.4, maxLife: 0.4,
           });
         }
+      }
+
+      if (G.sub === 'bot' && G.botSim) {
+        G.botSim.time += dt;
+        PC.physics.step(G.botSim, dt);
+        handleBotEvents();
       }
 
       // particles

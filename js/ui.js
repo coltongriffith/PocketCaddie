@@ -34,8 +34,13 @@ PC.ui = (function () {
     const hole = G.sim.hole;
     $('hud-hole').textContent = `Hole ${G.run.holeIndex + 1}/3 · Par ${hole.par}`;
     $('hud-strokes').textContent = `Stroke ${G.run.strokes}`;
-    const played = G.run.scores.reduce((s, x) => s + (x.strokes - x.par), 0);
-    $('hud-total').textContent = scoreLabel(played);
+    if (G.run.mode === 'versus' && G.run.holesWon) {
+      const bot = PC.BOTS[G.run.botId];
+      $('hud-total').textContent = `You ${G.run.holesWon.p}–${G.run.holesWon.b} ${bot.icon}`;
+    } else {
+      const played = G.run.scores.reduce((s, x) => s + (x.strokes - x.par), 0);
+      $('hud-total').textContent = scoreLabel(played);
+    }
     $('hud-coins').textContent = `🪙 ${G.save.coins}`;
     const wind = hole.wind;
     const wEl = $('hud-wind-arrow');
@@ -89,7 +94,17 @@ PC.ui = (function () {
     $('menu-coins').textContent = `🪙 ${G.save.coins}`;
     const ball = PC.BALLS[G.save.ball];
     const theme = PC.THEMES[G.save.course];
-    $('menu-loadout').textContent = `${ball.icon} ${ball.name} · ${theme.icon} ${theme.name}`;
+    const pb = G.save.pb[G.save.course];
+    const pbTxt = pb !== undefined ? ` · Best ${scoreLabel(pb)}` : '';
+    $('menu-loadout').textContent = `${ball.icon} ${ball.name} · ${theme.icon} ${theme.name}${pbTxt}`;
+    const nextBot = PC.BOTS[PC.bot.nextOpponent(G.save)];
+    const beaten = PC.BOT_ORDER.filter((id) => G.save.botsBeaten[id]).length;
+    $('btn-versus').innerHTML = `⚔️ Versus ${nextBot.icon} ${nextBot.name}${beaten === PC.BOT_ORDER.length ? ' <span style="color:#ffd95e">🏆</span>' : ''}`;
+    if (G.save.hotStreak > 1) {
+      $('btn-play').innerHTML = `▶ Quick Run <span style="color:#ffd95e">🔥x${G.save.hotStreak}</span>`;
+    } else {
+      $('btn-play').textContent = '▶ Quick Run';
+    }
     $('btn-sound').textContent = G.save.sound ? '🔊' : '🔇';
     const streakEl = $('daily-streak');
     const today = PC.todayKey();
@@ -164,21 +179,38 @@ PC.ui = (function () {
   }
 
   function buildResults(G, summary) {
-    $('results-title').textContent = G.run.mode === 'daily' ? 'Daily Complete' : 'Run Complete';
+    const isVersus = G.run.mode === 'versus';
+    $('results-title').textContent = summary.outcomeTitle ||
+      (G.run.mode === 'daily' ? 'Daily Complete' : 'Run Complete');
     const card = $('scorecard');
     card.innerHTML = '';
     let total = 0;
     G.run.scores.forEach((s, i) => {
       total += s.strokes - s.par;
-      const t = termFor(s.strokes, s.par);
       const row = document.createElement('div');
       row.className = 'score-row';
-      row.innerHTML = `<span>Hole ${i + 1} · Par ${s.par}</span><span>${s.strokes} strokes</span><span class="term ${t.cls}">${t.text}</span>`;
+      if (isVersus) {
+        const bs = G.run.botScores[i];
+        const botStr = bs ? bs.strokes : '—';
+        const res = !bs ? { text: '—', cls: '' }
+          : s.strokes < bs.strokes ? { text: 'WON', cls: 'good' }
+          : s.strokes > bs.strokes ? { text: 'LOST', cls: 'bad' }
+          : { text: 'HALVED', cls: '' };
+        row.innerHTML = `<span>Hole ${i + 1} · Par ${s.par}</span><span>You ${s.strokes} · ${PC.BOTS[G.run.botId].icon} ${botStr}</span><span class="term ${res.cls}">${res.text}</span>`;
+      } else {
+        const t = termFor(s.strokes, s.par);
+        row.innerHTML = `<span>Hole ${i + 1} · Par ${s.par}</span><span>${s.strokes} strokes</span><span class="term ${t.cls}">${t.text}</span>`;
+      }
       card.appendChild(row);
     });
     const totalRow = document.createElement('div');
     totalRow.className = 'score-row total';
-    totalRow.innerHTML = `<span>Total</span><span>${scoreLabel(total)}</span>`;
+    if (isVersus) {
+      const bot = PC.BOTS[G.run.botId];
+      totalRow.innerHTML = `<span>Match</span><span>You ${G.run.holesWon.p} — ${G.run.holesWon.b} ${bot.icon} ${bot.name}</span>`;
+    } else {
+      totalRow.innerHTML = `<span>Total</span><span>${scoreLabel(total)}</span>`;
+    }
     card.appendChild(totalRow);
 
     $('results-coins').innerHTML = `+🪙 ${summary.coins} earned<small>${summary.notes.join(' · ')}</small>`;

@@ -277,5 +277,39 @@ PC.physics = (function () {
     return pts;
   }
 
-  return { step, shoot, preview, bumperPos, ballRadius, MAX_POWER_SPEED };
+  // Simulate a complete shot on a cloned sim; used by bot AI to plan.
+  function simulateShot(sim, dirx, diry, power01, seconds) {
+    const clone = {
+      hole: sim.hole,
+      theme: sim.theme,
+      ballSpec: sim.ballSpec,
+      card: null,
+      time: sim.time,
+      events: [],
+      ball: { x: sim.ball.x, y: sim.ball.y, vx: 0, vy: 0, moving: true, bounces: 0 },
+    };
+    const speed = MAX_POWER_SPEED * power01;
+    const ang = Math.atan2(diry, dirx);
+    clone.ball.vx = Math.cos(ang) * speed;
+    clone.ball.vy = Math.sin(ang) * speed;
+
+    const dt = 1 / 60;
+    const n = Math.floor((seconds || 4) / dt);
+    for (let i = 0; i < n; i++) {
+      step(clone, dt);
+      clone.time += dt;
+      if (!clone.ball.moving) break;
+    }
+    let sunk = false, splash = false;
+    for (const e of clone.events) {
+      if (e.type === 'sink') sunk = true;
+      if (e.type === 'splash') splash = true;
+    }
+    return {
+      x: clone.ball.x, y: clone.ball.y, sunk, splash,
+      dist: Math.hypot(clone.ball.x - sim.hole.cup.x, clone.ball.y - sim.hole.cup.y),
+    };
+  }
+
+  return { step, shoot, preview, simulateShot, bumperPos, ballRadius, MAX_POWER_SPEED };
 })();

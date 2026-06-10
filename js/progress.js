@@ -80,5 +80,53 @@ PC.progress = (function () {
     return null; // all tours conquered
   }
 
-  return { skillCost, clubUpgradeCost, getMods, clubSummary, tourState, tourUnlocked, currentTour };
+  // ---------- XP / player level ----------
+
+  function xpNeed(level) { return Math.round(80 * Math.pow(level, 1.5) / 5) * 5; }
+
+  function levelFromXp(xp) {
+    let level = 1, rem = xp;
+    while (rem >= xpNeed(level)) { rem -= xpNeed(level); level++; }
+    return { level, into: rem, need: xpNeed(level) };
+  }
+
+  function runXp(run, total) {
+    let xp = 15; // showing up counts
+    for (const s of run.scores) {
+      xp += 5 * Math.max(0, s.par - s.strokes + 1);
+      if (s.strokes === 1) xp += 15;
+    }
+    if (total < 0) xp += 10;
+    if (run.mode === 'daily') xp += 20;
+    if (run.mode === 'versus' && run.holesWon && run.holesWon.p > run.holesWon.b) xp += 25;
+    return xp;
+  }
+
+  function levelReward(level) { return 25 + 15 * level; }
+
+  // ---------- Card upgrades ----------
+
+  // Player level caps card levels: Lv2 cards at player Lv2, Lv5 at Lv8.
+  function cardMaxLv(playerLevel) { return Math.min(5, 1 + Math.floor(playerLevel / 2)); }
+
+  function cardUpgradeCost(lv) { return Math.round(60 * Math.pow(lv, 1.6) / 5) * 5; }
+
+  function cardSummary(id, lv) {
+    switch (id) {
+      case 'backspin': return `Brake ×${(4 * (1 + 0.25 * (lv - 1))).toFixed(1)} when slowing`;
+      case 'punch':    return `Ignores wind${lv > 1 ? ` · +${4 * (lv - 1)}% power` : ''}`;
+      case 'lucky':    return `Bounce +${Math.round((1.25 + 0.05 * (lv - 1)) * 100 - 100)}% · steers up to ${Math.round((0.45 + 0.08 * (lv - 1)) * 57)}°`;
+      case 'magnet':   return `Pull radius ${150 + 25 * (lv - 1)}px`;
+      case 'mulligan': return 'One free do-over (not upgradeable)';
+      case 'power':    return `+${Math.round((1.45 + 0.05 * (lv - 1)) * 100 - 100)}% power · wobble −${10 * (lv - 1)}%`;
+      case 'sandcut':  return `Ignores sand${lv >= 3 ? ' & ice' : ''}${lv > 1 ? ` · +${4 * (lv - 1)}% power` : ''}`;
+      case 'windread': return `${(1.4 + 0.4 * lv).toFixed(1)}s true-path preview`;
+      default: return '';
+    }
+  }
+
+  return {
+    skillCost, clubUpgradeCost, getMods, clubSummary, tourState, tourUnlocked, currentTour,
+    xpNeed, levelFromXp, runXp, levelReward, cardMaxLv, cardUpgradeCost, cardSummary,
+  };
 })();

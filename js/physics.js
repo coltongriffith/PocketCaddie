@@ -18,6 +18,8 @@ PC.physics = (function () {
   // Skill/equipment multipliers; sims without mods (bots) play at baseline.
   const NEUTRAL_MODS = { powerF: 1, wobbleF: 1, guideF: 1, spinF: 1, sandF: 1, capF: 1 };
   function modsOf(sim) { return sim.mods || NEUTRAL_MODS; }
+  // Level of the active caddie card (1-5); scales the card's effect.
+  function cardLvOf(sim) { return sim.cardLv || 1; }
 
   function ballRadius() { return 10; }
 
@@ -40,7 +42,10 @@ PC.physics = (function () {
     let water = false;
 
     const m = modsOf(sim);
-    for (const r of hole.ice) if (inRect(x, y, r)) mu = MU_ICE;
+    const lc = cardLvOf(sim);
+    // Sand Cutter Lv3+ is all-terrain: ice plays like grass too
+    const allTerrain = card === 'sandcut' && lc >= 3;
+    for (const r of hole.ice) if (inRect(x, y, r)) mu = allTerrain ? MU_GRASS : MU_ICE;
     for (const s of hole.sand) {
       if (Math.hypot(x - s.x, y - s.y) < s.r) {
         mu = (card === 'sandcut') ? MU_GRASS : MU_SAND * m.sandF;
@@ -53,7 +58,7 @@ PC.physics = (function () {
     mu *= theme.muScale * ballSpec.muF;
     if (card === 'backspin') {
       const speed = Math.hypot(sim.ball.vx, sim.ball.vy);
-      if (speed < 280) mu *= 4 * m.spinF;
+      if (speed < 280) mu *= 4 * m.spinF * (1 + 0.25 * (lc - 1));
     }
     return { mu, ax, ay, water };
   }
@@ -71,14 +76,16 @@ PC.physics = (function () {
     const ball = sim.ball;
     const speed = Math.hypot(ball.vx, ball.vy);
     if (speed < 1) return;
+    const lc = cardLvOf(sim);
     const toCup = Math.atan2(sim.hole.cup.y - ball.y, sim.hole.cup.x - ball.x);
     const cur = Math.atan2(ball.vy, ball.vx);
     let d = toCup - cur;
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
-    const steer = Math.max(-0.45, Math.min(0.45, d)); // up to ~25°
+    const cap = 0.45 + 0.08 * (lc - 1);
+    const steer = Math.max(-cap, Math.min(cap, d));
     const ang = cur + steer;
-    const newSpeed = speed * 1.25;
+    const newSpeed = speed * (1.25 + 0.05 * (lc - 1));
     ball.vx = Math.cos(ang) * newSpeed;
     ball.vy = Math.sin(ang) * newSpeed;
   }
@@ -155,7 +162,7 @@ PC.physics = (function () {
     const d = Math.hypot(ball.x - hole.cup.x, ball.y - hole.cup.y);
     const capR = hole.cupR * ballSpec.capF * modsOf(sim).capF;
     const speed = Math.hypot(ball.vx, ball.vy);
-    const maxSink = card === 'magnet' ? SINK_SPEED + 70 : SINK_SPEED;
+    const maxSink = card === 'magnet' ? SINK_SPEED + 70 + 15 * (cardLvOf(sim) - 1) : SINK_SPEED;
 
     if (d < capR) {
       if (speed <= maxSink) {
@@ -194,10 +201,13 @@ PC.physics = (function () {
         ay += sim.hole.wind.y * sim.ballSpec.windF;
       }
       if (sim.card === 'magnet') {
+        const lc = cardLvOf(sim);
+        const radius = MAGNET_RADIUS + 25 * (lc - 1);
+        const force = MAGNET_FORCE + 150 * (lc - 1);
         const dx = sim.hole.cup.x - ball.x, dy = sim.hole.cup.y - ball.y;
         const d = Math.hypot(dx, dy);
-        if (d < MAGNET_RADIUS && d > 1) {
-          const f = MAGNET_FORCE * (1 - d / MAGNET_RADIUS);
+        if (d < radius && d > 1) {
+          const f = force * (1 - d / radius);
           ax += (dx / d) * f;
           ay += (dy / d) * f;
         }
@@ -242,11 +252,16 @@ PC.physics = (function () {
 
   function shoot(sim, dirx, diry, power01) {
     const m = modsOf(sim);
+    const lc = cardLvOf(sim);
     let speed = MAX_POWER_SPEED * power01 * m.powerF;
     let ang = Math.atan2(diry, dirx);
     if (sim.card === 'power') {
-      speed *= 1.45;
-      ang += (sim.shotRng ? (sim.shotRng.next() * 2 - 1) : (Math.random() * 2 - 1)) * 0.07 * m.wobbleF;
+      speed *= 1.45 + 0.05 * (lc - 1);
+      ang += (sim.shotRng ? (sim.shotRng.next() * 2 - 1) : (Math.random() * 2 - 1))
+        * 0.07 * m.wobbleF * (1 - 0.1 * (lc - 1));
+    }
+    if (sim.card === 'punch' || sim.card === 'sandcut') {
+      speed *= 1 + 0.04 * (lc - 1);
     }
     sim.ball.vx = Math.cos(ang) * speed;
     sim.ball.vy = Math.sin(ang) * speed;
@@ -261,6 +276,7 @@ PC.physics = (function () {
       theme: sim.theme,
       ballSpec: sim.ballSpec,
       mods: sim.mods,
+      cardLv: sim.cardLv,
       card: sim.card === 'power' ? null : sim.card, // don't leak power randomness
       time: sim.time,
       events: [],

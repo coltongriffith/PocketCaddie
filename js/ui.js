@@ -5,7 +5,7 @@ PC.ui = (function () {
   const $ = (id) => document.getElementById(id);
   let toastTimer = null;
 
-  const SCREENS = ['screen-menu', 'screen-shop', 'screen-help', 'screen-results', 'screen-profile', 'screen-tour'];
+  const SCREENS = ['screen-menu', 'screen-shop', 'screen-help', 'screen-results', 'screen-profile', 'screen-tour', 'screen-league'];
 
   function show(el, on) { el.classList.toggle('hidden', !on); }
 
@@ -116,6 +116,18 @@ PC.ui = (function () {
       $('btn-versus').innerHTML = '🏆 Tour Mode <span style="color:#ffd95e">All Champion! 👑</span>';
     }
 
+    // level bar
+    const lp = PC.progress.levelFromXp(G.save.xp);
+    $('level-fill').style.width = `${Math.round((lp.into / lp.need) * 100)}%`;
+    $('level-text').textContent = `Lv ${lp.level} · ${lp.into}/${lp.need} XP`;
+
+    // league button
+    if (G.save.league) {
+      const tier = PC.LEAGUE_TIERS[G.save.league.tier];
+      const rank = PC.league.myRank(G.save);
+      $('btn-league').innerHTML = `🏅 League <span style="color:#ffd95e">${tier.icon} ${tier.name} · #${rank}</span>`;
+    }
+
     if (G.save.hotStreak > 1) {
       $('btn-play').innerHTML = `▶ Quick Run <span style="color:#ffd95e">🔥x${G.save.hotStreak}</span>`;
     } else {
@@ -141,6 +153,7 @@ PC.ui = (function () {
     const wrap = $('shop-items');
     wrap.innerHTML = '';
     if (tab === 'clubs') { buildClubShop(G, wrap); return; }
+    if (tab === 'cards') { buildCardShop(G, wrap); return; }
 
     const defs = tab === 'balls' ? PC.BALLS : tab === 'trails' ? PC.TRAILS : PC.THEMES;
     const owned = tab === 'balls' ? G.save.balls : tab === 'trails' ? G.save.trails : G.save.courses;
@@ -237,12 +250,93 @@ PC.ui = (function () {
     }
   }
 
+  function buildCardShop(G, wrap) {
+    const playerLv = PC.progress.levelFromXp(G.save.xp).level;
+    const cap = PC.progress.cardMaxLv(playerLv);
+    const note = document.createElement('p');
+    note.className = 'tour-blurb';
+    note.textContent = `Upgrade your caddie cards — effects scale with level. Card cap: Lv${cap} (raise it by levelling up).`;
+    wrap.appendChild(note);
+    for (const id of Object.keys(PC.CARDS)) {
+      const card = PC.CARDS[id];
+      const lv = G.save.cardLv[id] || 1;
+      const maxLv = id === 'mulligan' ? 1 : 5;
+      const row = document.createElement('div');
+      row.className = 'shop-item';
+      let btn;
+      if (lv >= maxLv) btn = '<button class="equipped">MAX</button>';
+      else if (lv >= cap) btn = `<button class="buy cant">Lv${(cap) * 2} req.</button>`;
+      else {
+        const cost = PC.progress.cardUpgradeCost(lv);
+        btn = `<button class="${G.save.coins >= cost ? 'buy' : 'buy cant'}" data-cost="${cost}">↑Lv${lv + 1} 🪙${cost}</button>`;
+      }
+      row.innerHTML = `
+        <div class="sw">${card.icon}</div>
+        <div class="info"><b>${card.name} · Lv${lv}</b><small>${PC.progress.cardSummary(id, lv)}</small></div>
+        ${btn}`;
+      const b = row.querySelector('button');
+      if (b.dataset.cost) {
+        b.addEventListener('click', () => {
+          const cost = +b.dataset.cost;
+          if (G.save.coins < cost) { PC.audio.denied(); toast(`Need 🪙 ${cost - G.save.coins} more`); return; }
+          G.save.coins -= cost;
+          G.save.cardLv[id] = lv + 1;
+          PC.storage.persist(G.save);
+          PC.audio.buy();
+          toast(`${card.name} → Lv${lv + 1}!`);
+          buildShop(G, 'cards');
+          updateMenu(G);
+        });
+      }
+      wrap.appendChild(row);
+    }
+  }
+
+  // ---------- League ----------
+
+  function buildLeague(G) {
+    $('league-coins').textContent = `🪙 ${G.save.coins}`;
+    const tier = PC.LEAGUE_TIERS[G.save.league.tier];
+    const msLeft = PC.league.weekTimeLeft();
+    const days = Math.floor(msLeft / 86400000);
+    const hours = Math.floor((msLeft % 86400000) / 3600000);
+    $('league-head').innerHTML = `
+      <span class="tier-name">${tier.icon} ${tier.name} Division</span>
+      <small>Earn points from every run · resets in ${days}d ${hours}h</small>
+      <small>Top 5 promote ⬆ · Bottom 5 relegate ⬇</small>`;
+    const list = $('league-list');
+    list.innerHTML = '';
+    const rows = PC.league.standings(G.save);
+    rows.forEach((r) => {
+      if (r.rank === 6) {
+        const z = document.createElement('div');
+        z.className = 'league-zone';
+        z.textContent = '— safe zone —';
+        list.appendChild(z);
+      }
+      if (r.rank === 16) {
+        const z = document.createElement('div');
+        z.className = 'league-zone';
+        z.textContent = '— relegation zone —';
+        list.appendChild(z);
+      }
+      const div = document.createElement('div');
+      div.className = 'league-row' + (r.rank <= 5 ? ' promote' : r.rank >= 16 ? ' demote' : '') + (r.you ? ' you' : '');
+      div.innerHTML = `<span class="rk">${r.rank}</span><span class="nm">${r.you ? '⭐ You' : r.name}</span><span class="pt">${r.pts} pts</span>`;
+      list.appendChild(div);
+    });
+  }
+
   // ---------- Profile (skills) ----------
 
   function buildProfile(G) {
     $('profile-coins').textContent = `🪙 ${G.save.coins}`;
     const trophies = PC.TOURS.filter((t) => PC.progress.tourState(G.save, t).done).length;
+    const lp = PC.progress.levelFromXp(G.save.xp);
+    const tier = G.save.league ? PC.LEAGUE_TIERS[G.save.league.tier] : null;
     $('profile-stats').innerHTML = `
+      <span class="stat-chip">⛳ Lv ${lp.level}</span>
+      ${tier ? `<span class="stat-chip">${tier.icon} ${tier.name}</span>` : ''}
       <span class="stat-chip">🏃 ${G.save.stats.runs} runs</span>
       <span class="stat-chip">⭐ Best ${G.save.stats.best === null ? '—' : scoreLabel(G.save.stats.best)}</span>
       <span class="stat-chip">🎯 ${G.save.stats.aces} aces</span>
@@ -369,6 +463,6 @@ PC.ui = (function () {
   return {
     $, show, showScreen, toast, updateHud, holeBanner, sinkBanner,
     showCards, hideCards, updateMenu, buildShop, buildProfile, buildTours,
-    buildResults, termFor, scoreLabel, showHint, hideHint,
+    buildLeague, buildResults, termFor, scoreLabel, showHint, hideHint,
   };
 })();

@@ -47,6 +47,25 @@ PC.todayKey = function () {
   PC.onLoadoutChange = () => { G.mods = PC.progress.getMods(G.save); };
   PC.ads.init();
 
+  // weekly league: init / process rollover
+  {
+    const result = PC.league.ensure(G.save);
+    PC.storage.persist(G.save);
+    if (result && result.outcome !== 'stayed') {
+      const tier = PC.LEAGUE_TIERS[result.newTier];
+      setTimeout(() => {
+        if (result.outcome === 'promoted') {
+          PC.ui.toast(`🏅 Promoted to ${tier.icon} ${tier.name}! +🪙${result.reward}`, 3200);
+          PC.audio.win();
+        } else {
+          PC.ui.toast(`Relegated to ${tier.icon} ${tier.name} — climb back!`, 3200);
+        }
+      }, 800);
+    } else if (result && result.rank === 1) {
+      setTimeout(() => PC.ui.toast(`👑 Division champion! +🪙${result.reward}`, 3200), 800);
+    }
+  }
+
   function vibrate(pattern) {
     if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
   }
@@ -193,6 +212,7 @@ PC.todayKey = function () {
     ui.showCards(G.dealtCards, (card) => {
       G.shotCard = card.id;
       G.sim.card = card.id === 'mulligan' ? null : card.id;
+      G.sim.cardLv = G.save.cardLv[card.id] || 1;
       ui.hideCards();
       ui.show($('btn-reroll'), false);
       G.sub = 'aim';
@@ -539,6 +559,28 @@ PC.todayKey = function () {
       }
     }
 
+    // XP + level-ups
+    const beforeLv = PC.progress.levelFromXp(G.save.xp).level;
+    const xpGain = PC.progress.runXp(G.run, total);
+    G.save.xp += xpGain;
+    const afterLv = PC.progress.levelFromXp(G.save.xp).level;
+    notes.push(`+${xpGain} XP`);
+    for (let lv = beforeLv + 1; lv <= afterLv; lv++) {
+      const reward = PC.progress.levelReward(lv);
+      G.run.coins += reward;
+      notes.push(`⬆️ Level ${lv}! +🪙${reward}`);
+      if (PC.progress.cardMaxLv(lv) > PC.progress.cardMaxLv(lv - 1)) {
+        notes.push(`Card cap raised to Lv${PC.progress.cardMaxLv(lv)}`);
+      }
+    }
+    if (afterLv > beforeLv) PC.audio.win();
+
+    // league points
+    PC.league.ensure(G.save);
+    const lp = PC.league.pointsForRun(G.run, total);
+    G.save.league.points += lp;
+    notes.push(`🏅 +${lp} league pts (#${PC.league.myRank(G.save)})`);
+
     G.save.coins += G.run.coins;
     G.save.stats.runs++;
     G.save.runsCompleted++;
@@ -658,7 +700,8 @@ PC.todayKey = function () {
     const dirx = dx / len, diry = dy / len;
     G.aim = { dirx, diry, power, previewPts: null };
     if (G.shotCard === 'windread' && power > 0.05) {
-      G.aim.previewPts = PC.physics.preview(G.sim, dirx, diry, power, 2.2);
+      const seconds = 1.4 + 0.4 * (G.sim.cardLv || 1);
+      G.aim.previewPts = PC.physics.preview(G.sim, dirx, diry, power, seconds);
     }
     e.preventDefault();
   });
@@ -682,6 +725,13 @@ PC.todayKey = function () {
     PC.audio.unlock(); PC.audio.tap();
     ui.buildTours(G, enterTour);
     ui.showScreen('tour');
+  });
+  $('btn-league').addEventListener('click', () => {
+    PC.audio.tap();
+    PC.league.ensure(G.save);
+    PC.storage.persist(G.save);
+    ui.buildLeague(G);
+    ui.showScreen('league');
   });
   $('btn-profile').addEventListener('click', () => { PC.audio.tap(); ui.buildProfile(G); ui.showScreen('profile'); });
   $('btn-shop').addEventListener('click', () => { PC.audio.tap(); ui.buildShop(G, 'balls'); ui.showScreen('shop'); });

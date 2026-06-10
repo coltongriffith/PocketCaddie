@@ -331,6 +331,65 @@ canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: 
 .skill-row button.cant { background: rgba(255,255,255,0.14); color: #b9ccbd; }
 .skill-row button.maxed { background: #2a8f4c; color: #fff; }
 
+/* ---------- Level bar ---------- */
+#level-bar {
+  position: relative;
+  height: 24px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+#level-fill {
+  position: absolute; inset: 0;
+  width: 0%;
+  background: linear-gradient(90deg, #43c463, #ffd95e);
+  transition: width 0.4s;
+}
+#level-text {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 12px; font-weight: 800;
+  line-height: 22px;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+}
+
+/* ---------- League ---------- */
+#league-head {
+  text-align: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#league-head .tier-name { font-size: 18px; font-weight: 900; }
+#league-head small { opacity: 0.7; display: block; }
+.league-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  margin-bottom: 4px;
+  font-size: 13px; font-weight: 700;
+  background: rgba(255,255,255,0.04);
+  border-left: 3px solid transparent;
+}
+.league-row.promote { border-left-color: #43c463; }
+.league-row.demote { border-left-color: #c0504d; }
+.league-row.you {
+  background: rgba(255, 217, 94, 0.16);
+  border: 1px solid rgba(255, 217, 94, 0.55);
+  border-left-width: 3px;
+}
+.league-row .rk { width: 26px; text-align: right; opacity: 0.8; flex-shrink: 0; }
+.league-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.league-row .pt { font-weight: 800; color: #ffd95e; }
+.league-zone {
+  text-align: center; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 1px; text-transform: uppercase;
+  opacity: 0.6; margin: 6px 0 4px;
+}
+
 /* ---------- Tours ---------- */
 .tour-blurb { font-size: 12.5px; opacity: 0.75; line-height: 1.45; margin-bottom: 12px; text-align: center; }
 .tour-row {

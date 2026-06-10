@@ -41,6 +41,9 @@ PC.storage = (function () {
     tours: {},          // tourId -> { round, done }
     tutorialDone: false,
     runsCompleted: 0,
+    xp: 0,
+    cardLv: { backspin: 1, punch: 1, lucky: 1, magnet: 1, mulligan: 1, power: 1, sandcut: 1, windread: 1 },
+    league: null,       // initialized by PC.league.ensure()
     stats: { runs: 0, best: null, aces: 0 },
   };
 

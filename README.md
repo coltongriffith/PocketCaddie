@@ -29,7 +29,12 @@ Then open `http://localhost:8080`. It also works opened directly as a file (`ind
   - 🧭 **Wind Read** — live true-trajectory preview while aiming
 - **3-hole runs.** Procedurally generated from six hole archetypes (fairway, dogleg, water carry, pinball alley, ice rink, slalom squeeze), with difficulty ramping inside the run.
 - **Tour Mode.** Match play with coins at stake against three AI caddies — 🐢 Putt-Putt Pete, 🤖 Birdie Bot, 🦅 Ace Iverson — across three tours (Willow Meadow Open → Dune Drift Classic → Caldera Championship). Pay the entry stake, win the pot, take 3 rounds to claim the trophy and unlock the next tour. Tour courses are *fixed* (seeded), so they're learnable. Bots plan by simulating candidate shots with the real physics engine and execute with skill-based noise; their turn plays out as an animated ghost ball.
-- **Progression.** Five trainable skills (💪 Power, 🎯 Accuracy, 🌀 Spin, 🛟 Recovery, 🤏 Touch) and upgradeable clubs with rarity tiers (Starter Sticks → Fairway Forged / Aero Carbon → Tour Blades, Lv1–5). All of it maps onto real physics multipliers — power raises shot speed, recovery softens sand, touch widens the cup sweet-spot.
+- **Progression.** Four interlocking ladders, so there is always a number to push:
+  - **Skills** — five trainable stats (💪 Power, 🎯 Accuracy, 🌀 Spin, 🛟 Recovery, 🤏 Touch), all mapped to real physics multipliers.
+  - **Clubs** — rarity-tiered equipment upgradeable Lv1–5 (Starter Sticks → Fairway Forged / Aero Carbon → Tour Blades).
+  - **Caddie cards** — every card upgrades Lv1–5 with scaling physics: Magnet's pull radius grows, Power Drive's wobble shrinks, Sand Cutter Lv3+ ignores ice too, Wind Read previews longer.
+  - **Player level** — XP from every run; level-ups pay coins and raise the card-upgrade cap (card Lv5 needs player Lv8).
+- **Weekly League.** A 20-player division with promotion/relegation across six tiers (🥉→👑 Legend). Every run earns league points; offline rivals accrue points deterministically through the week (seeded per week+tier), so the standings move between sessions. Top 5 promote with coin rewards, bottom 5 relegate, division champion gets a bonus. Online later = swap the simulated division for a server one; the screen and scoring are identical.
 - **Hazards.** Sand, water/lava (+1 penalty), ice, slopes, bumpers, *moving* bumpers, and per-hole wind that pushes every rolling ball.
 - **Economy.** Coins for finishing holes, big bonuses for birdies/eagles/aces and under-par runs. Spend them in the Pro Shop on:
   - **Balls** with real physics differences (bouncier, wind-resistant, lower friction, bigger cup sweet-spot)
@@ -54,7 +59,8 @@ Plain ES5-compatible scripts under a single `PC` namespace, loaded in order — 
 | `js/storage.js` | Save data + ball/trail catalogs |
 | `js/ads.js` | Ad abstraction: stub adapter (dev) + CrazyGames SDK adapter |
 | `js/cards.js` | Caddie card definitions & dealing |
-| `js/progress.js` | Skills, clubs, tours; computes physics multipliers from the loadout |
+| `js/progress.js` | Skills, clubs, tours, XP/levels, card upgrades; computes physics multipliers from the loadout |
+| `js/league.js` | Weekly league: simulated divisions, promotion/relegation, league points |
 | `js/themes.js` | 5 course themes: palette, hazard weights, physics flavor |
 | `js/holes.js` | Procedural hole generator (6 templates + sanitizer) |
 | `js/physics.js` | Ball sim: friction surfaces, wind, slopes, collisions, cup, all card effects, shot simulator |

@@ -46,9 +46,11 @@
     <div class="menu-inner">
       <h1 class="logo">⛳ Pocket<span>Caddie</span></h1>
       <p class="tagline">Pull back. Pick a card. Sink it.</p>
+      <div id="level-bar"><div id="level-fill"></div><span id="level-text">Lv 1</span></div>
       <button class="big-btn primary" id="btn-play">▶ Quick Run</button>
       <button class="big-btn" id="btn-daily">📅 Daily Challenge <span id="daily-streak"></span></button>
       <button class="big-btn" id="btn-versus">🏆 Tour Mode</button>
+      <button class="big-btn" id="btn-league">🏅 League</button>
       <button class="big-btn" id="btn-profile">👤 My Caddie</button>
       <button class="big-btn" id="btn-shop">🛍 Pro Shop</button>
       <button class="big-btn" id="btn-help">❓ How to Play</button>
@@ -71,6 +73,7 @@
       <div class="tabs">
         <button class="tab active" data-tab="balls">Balls</button>
         <button class="tab" data-tab="clubs">Clubs</button>
+        <button class="tab" data-tab="cards">Cards</button>
         <button class="tab" data-tab="trails">Trails</button>
         <button class="tab" data-tab="courses">Courses</button>
       </div>
@@ -121,6 +124,19 @@
     </div>
   </div>
 
+  <!-- Weekly League -->
+  <div id="screen-league" class="screen hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <button class="back-btn" data-back>‹</button>
+        <h2>Weekly League</h2>
+        <div class="hud-pill" id="league-coins">🪙 0</div>
+      </div>
+      <div id="league-head"></div>
+      <div id="league-list"></div>
+    </div>
+  </div>
+
   <!-- Results -->
   <div id="screen-results" class="screen hidden">
     <div class="panel">
@@ -142,6 +158,7 @@
 <script src="js/ads.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/progress.js"></script>
+<script src="js/league.js"></script>
 <script src="js/themes.js"></script>
 <script src="js/holes.js"></script>
 <script src="js/physics.js"></script>

@@ -1,0 +1,13 @@
+{
+  "name": "Pocket Caddie",
+  "short_name": "PocketCaddie",
+  "description": "Mini golf + roguelike cards. Three weird holes, two minutes, one more run.",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#07210f",
+  "theme_color": "#0b3d20",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

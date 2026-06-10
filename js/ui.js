@@ -1,0 +1,192 @@
+// DOM UI: screens, HUD, card picker, shop, results, toasts.
+window.PC = window.PC || {};
+
+PC.ui = (function () {
+  const $ = (id) => document.getElementById(id);
+  let toastTimer = null;
+
+  function show(el, on) { el.classList.toggle('hidden', !on); }
+
+  function showScreen(name) {
+    for (const s of ['screen-menu', 'screen-shop', 'screen-help', 'screen-results']) {
+      show($(s), s === 'screen-' + name);
+    }
+    if (!name) {
+      for (const s of ['screen-menu', 'screen-shop', 'screen-help', 'screen-results']) show($(s), false);
+    }
+  }
+
+  function toast(msg, ms) {
+    const el = $('toast');
+    el.textContent = msg;
+    show(el, true);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => show(el, false), ms || 1800);
+  }
+
+  function scoreLabel(total) {
+    if (total === 0) return 'E';
+    return total > 0 ? '+' + total : String(total);
+  }
+
+  function updateHud(G) {
+    if (!G.run) return;
+    const hole = G.sim.hole;
+    $('hud-hole').textContent = `Hole ${G.run.holeIndex + 1}/3 · Par ${hole.par}`;
+    $('hud-strokes').textContent = `Stroke ${G.run.strokes}`;
+    const played = G.run.scores.reduce((s, x) => s + (x.strokes - x.par), 0);
+    $('hud-total').textContent = scoreLabel(played);
+    $('hud-coins').textContent = `🪙 ${G.save.coins}`;
+    const wind = hole.wind;
+    const wEl = $('hud-wind-arrow');
+    if (wind.mag < 10) {
+      wEl.style.transform = 'none';
+      wEl.textContent = '·';
+      $('hud-wind-val').textContent = 'calm';
+    } else {
+      wEl.textContent = '➤';
+      wEl.style.transform = `rotate(${Math.atan2(wind.y, wind.x)}rad)`;
+      $('hud-wind-val').textContent = Math.round(wind.mag / 10);
+    }
+  }
+
+  function holeBanner(G) {
+    const el = $('hole-banner');
+    const hole = G.sim.hole;
+    el.innerHTML = `Hole ${G.run.holeIndex + 1} · Par ${hole.par}<small>${hole.label} — ${G.theme.name}</small>`;
+    show(el, true);
+    setTimeout(() => show(el, false), 1600);
+  }
+
+  function sinkBanner(text, color) {
+    const el = $('sink-banner');
+    el.textContent = text;
+    el.style.color = color || '#fff';
+    show(el, true);
+    setTimeout(() => show(el, false), 1300);
+  }
+
+  function showCards(cards, onPick) {
+    const list = $('card-list');
+    list.innerHTML = '';
+    for (const card of cards) {
+      const div = document.createElement('div');
+      div.className = 'caddie-card';
+      div.innerHTML = `<div class="ic">${card.icon}</div><div class="nm">${card.name}</div><div class="ds">${card.desc}</div>`;
+      div.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        PC.audio.card();
+        onPick(card);
+      });
+      list.appendChild(div);
+    }
+    show($('card-bar'), true);
+  }
+
+  function hideCards() { show($('card-bar'), false); }
+
+  function updateMenu(G) {
+    $('menu-coins').textContent = `🪙 ${G.save.coins}`;
+    const ball = PC.BALLS[G.save.ball];
+    const theme = PC.THEMES[G.save.course];
+    $('menu-loadout').textContent = `${ball.icon} ${ball.name} · ${theme.icon} ${theme.name}`;
+    $('btn-sound').textContent = G.save.sound ? '🔊' : '🔇';
+    const streakEl = $('daily-streak');
+    const today = PC.todayKey();
+    if (G.save.daily[today] !== undefined) {
+      streakEl.textContent = `✓ ${scoreLabel(G.save.daily[today])}`;
+    } else if (G.save.dailyStreak > 0) {
+      streakEl.textContent = `🔥${G.save.dailyStreak}`;
+    } else {
+      streakEl.textContent = '';
+    }
+  }
+
+  // ---------- Shop ----------
+
+  function buildShop(G, tab) {
+    $('shop-coins').textContent = `🪙 ${G.save.coins}`;
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
+    const wrap = $('shop-items');
+    wrap.innerHTML = '';
+
+    const defs = tab === 'balls' ? PC.BALLS : tab === 'trails' ? PC.TRAILS : PC.THEMES;
+    const owned = tab === 'balls' ? G.save.balls : tab === 'trails' ? G.save.trails : G.save.courses;
+    const equippedKey = tab === 'balls' ? 'ball' : tab === 'trails' ? 'trail' : 'course';
+
+    for (const id of Object.keys(defs)) {
+      const item = defs[id];
+      const has = !!owned[id];
+      const equipped = G.save[equippedKey] === id;
+      const row = document.createElement('div');
+      row.className = 'shop-item';
+      const btnLabel = equipped ? 'Equipped' : has ? 'Equip' : `🪙 ${item.price}`;
+      const btnClass = equipped ? 'equipped' : has ? 'equip' : (G.save.coins >= item.price ? 'buy' : 'buy cant');
+      row.innerHTML = `
+        <div class="sw">${item.icon}</div>
+        <div class="info"><b>${item.name}</b><small>${item.desc}</small></div>
+        <button class="${btnClass}">${btnLabel}</button>`;
+      row.querySelector('button').addEventListener('click', () => {
+        if (equipped) return;
+        if (has) {
+          G.save[equippedKey] = id;
+          PC.audio.tap();
+        } else if (G.save.coins >= item.price) {
+          G.save.coins -= item.price;
+          owned[id] = true;
+          G.save[equippedKey] = id;
+          PC.audio.buy();
+          toast(`Unlocked ${item.name}!`);
+        } else {
+          PC.audio.denied();
+          toast(`Need 🪙 ${item.price - G.save.coins} more`);
+          return;
+        }
+        PC.storage.persist(G.save);
+        buildShop(G, tab);
+        updateMenu(G);
+      });
+      wrap.appendChild(row);
+    }
+  }
+
+  // ---------- Results ----------
+
+  function termFor(strokes, par) {
+    if (strokes === 1) return { text: 'ACE!', cls: 'great' };
+    const d = strokes - par;
+    if (d <= -2) return { text: 'EAGLE', cls: 'great' };
+    if (d === -1) return { text: 'BIRDIE', cls: 'good' };
+    if (d === 0) return { text: 'PAR', cls: '' };
+    if (d === 1) return { text: 'BOGEY', cls: 'bad' };
+    if (d === 2) return { text: 'DOUBLE', cls: 'bad' };
+    return { text: '+' + d, cls: 'bad' };
+  }
+
+  function buildResults(G, summary) {
+    $('results-title').textContent = G.run.mode === 'daily' ? 'Daily Complete' : 'Run Complete';
+    const card = $('scorecard');
+    card.innerHTML = '';
+    let total = 0;
+    G.run.scores.forEach((s, i) => {
+      total += s.strokes - s.par;
+      const t = termFor(s.strokes, s.par);
+      const row = document.createElement('div');
+      row.className = 'score-row';
+      row.innerHTML = `<span>Hole ${i + 1} · Par ${s.par}</span><span>${s.strokes} strokes</span><span class="term ${t.cls}">${t.text}</span>`;
+      card.appendChild(row);
+    });
+    const totalRow = document.createElement('div');
+    totalRow.className = 'score-row total';
+    totalRow.innerHTML = `<span>Total</span><span>${scoreLabel(total)}</span>`;
+    card.appendChild(totalRow);
+
+    $('results-coins').innerHTML = `+🪙 ${summary.coins} earned<small>${summary.notes.join(' · ')}</small>`;
+    showScreen('results');
+  }
+
+  return {
+    $, show, showScreen, toast, updateHud, holeBanner, sinkBanner,
+    showCards, hideCards, updateMenu, buildShop, buildResults, termFor, scoreLabel,
+  };
+})();

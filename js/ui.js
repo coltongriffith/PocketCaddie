@@ -1,19 +1,16 @@
-// DOM UI: screens, HUD, card picker, shop, results, toasts.
+// DOM UI: screens, HUD, card picker, shop, profile, tours, results, toasts.
 window.PC = window.PC || {};
 
 PC.ui = (function () {
   const $ = (id) => document.getElementById(id);
   let toastTimer = null;
 
+  const SCREENS = ['screen-menu', 'screen-shop', 'screen-help', 'screen-results', 'screen-profile', 'screen-tour'];
+
   function show(el, on) { el.classList.toggle('hidden', !on); }
 
   function showScreen(name) {
-    for (const s of ['screen-menu', 'screen-shop', 'screen-help', 'screen-results']) {
-      show($(s), s === 'screen-' + name);
-    }
-    if (!name) {
-      for (const s of ['screen-menu', 'screen-shop', 'screen-help', 'screen-results']) show($(s), false);
-    }
+    for (const s of SCREENS) show($(s), name && s === 'screen-' + name);
   }
 
   function toast(msg, ms) {
@@ -22,6 +19,16 @@ PC.ui = (function () {
     show(el, true);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => show(el, false), ms || 1800);
+  }
+
+  function showHint(text, pos) {
+    const el = $('hint');
+    el.textContent = text;
+    el.className = pos; // 'bottom' | 'center'
+  }
+
+  function hideHint() {
+    $('hint').className = 'hidden';
   }
 
   function scoreLabel(total) {
@@ -93,19 +100,28 @@ PC.ui = (function () {
   function updateMenu(G) {
     $('menu-coins').textContent = `🪙 ${G.save.coins}`;
     const ball = PC.BALLS[G.save.ball];
+    const club = PC.CLUBS[G.save.club] || PC.CLUBS.starter;
+    const clubLv = (G.save.clubLv && G.save.clubLv[G.save.club]) || 1;
     const theme = PC.THEMES[G.save.course];
     const pb = G.save.pb[G.save.course];
     const pbTxt = pb !== undefined ? ` · Best ${scoreLabel(pb)}` : '';
-    $('menu-loadout').textContent = `${ball.icon} ${ball.name} · ${theme.icon} ${theme.name}${pbTxt}`;
-    const nextBot = PC.BOTS[PC.bot.nextOpponent(G.save)];
-    const beaten = PC.BOT_ORDER.filter((id) => G.save.botsBeaten[id]).length;
-    $('btn-versus').innerHTML = `⚔️ Versus ${nextBot.icon} ${nextBot.name}${beaten === PC.BOT_ORDER.length ? ' <span style="color:#ffd95e">🏆</span>' : ''}`;
+    $('menu-loadout').textContent = `${ball.icon} ${ball.name} · ${club.icon} Lv${clubLv} · ${theme.icon}${pbTxt}`;
+    $('btn-sound').textContent = G.save.sound ? '🔊' : '🔇';
+
+    const cur = PC.progress.currentTour(G.save);
+    if (cur) {
+      const st = PC.progress.tourState(G.save, cur);
+      $('btn-versus').innerHTML = `🏆 Tour Mode <span style="color:#ffd95e;font-size:13px">R${st.round + 1} · ${cur.name}</span>`;
+    } else {
+      $('btn-versus').innerHTML = '🏆 Tour Mode <span style="color:#ffd95e">All Champion! 👑</span>';
+    }
+
     if (G.save.hotStreak > 1) {
       $('btn-play').innerHTML = `▶ Quick Run <span style="color:#ffd95e">🔥x${G.save.hotStreak}</span>`;
     } else {
       $('btn-play').textContent = '▶ Quick Run';
     }
-    $('btn-sound').textContent = G.save.sound ? '🔊' : '🔇';
+
     const streakEl = $('daily-streak');
     const today = PC.todayKey();
     if (G.save.daily[today] !== undefined) {
@@ -124,6 +140,7 @@ PC.ui = (function () {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
     const wrap = $('shop-items');
     wrap.innerHTML = '';
+    if (tab === 'clubs') { buildClubShop(G, wrap); return; }
 
     const defs = tab === 'balls' ? PC.BALLS : tab === 'trails' ? PC.TRAILS : PC.THEMES;
     const owned = tab === 'balls' ? G.save.balls : tab === 'trails' ? G.save.trails : G.save.courses;
@@ -158,11 +175,140 @@ PC.ui = (function () {
           return;
         }
         PC.storage.persist(G.save);
+        if (PC.onLoadoutChange) PC.onLoadoutChange();
         buildShop(G, tab);
         updateMenu(G);
       });
       wrap.appendChild(row);
     }
+  }
+
+  function buildClubShop(G, wrap) {
+    for (const id of Object.keys(PC.CLUBS)) {
+      const club = PC.CLUBS[id];
+      const has = !!G.save.clubs[id];
+      const equipped = G.save.club === id;
+      const lv = (G.save.clubLv && G.save.clubLv[id]) || 1;
+      const row = document.createElement('div');
+      row.className = 'shop-item';
+      const summary = PC.progress.clubSummary(club, lv);
+      let buttons = '';
+      if (!has) {
+        buttons = `<button class="${G.save.coins >= club.price ? 'buy' : 'buy cant'}" data-act="buy">🪙 ${club.price}</button>`;
+      } else {
+        buttons = `<button class="${equipped ? 'equipped' : 'equip'}" data-act="equip">${equipped ? 'Equipped' : 'Equip'}</button>`;
+        if (lv < club.maxLv) {
+          const cost = PC.progress.clubUpgradeCost(club, lv);
+          buttons += `<button class="upg-btn" data-act="upgrade">↑Lv${lv + 1} 🪙${cost}</button>`;
+        }
+      }
+      row.innerHTML = `
+        <div class="sw">${club.icon}</div>
+        <div class="info"><b>${club.name} ${has ? `· Lv${lv}` : ''} <span class="rarity-${club.rarity}">${club.rarity}</span></b><small>${club.desc}<br>${summary}</small></div>
+        ${buttons}`;
+      row.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => {
+        const act = btn.dataset.act;
+        if (act === 'buy') {
+          if (G.save.coins < club.price) { PC.audio.denied(); toast(`Need 🪙 ${club.price - G.save.coins} more`); return; }
+          G.save.coins -= club.price;
+          G.save.clubs[id] = true;
+          G.save.clubLv[id] = 1;
+          G.save.club = id;
+          PC.audio.buy();
+          toast(`Unlocked ${club.name}!`);
+        } else if (act === 'equip') {
+          if (equipped) return;
+          G.save.club = id;
+          PC.audio.tap();
+        } else if (act === 'upgrade') {
+          const cost = PC.progress.clubUpgradeCost(club, lv);
+          if (G.save.coins < cost) { PC.audio.denied(); toast(`Need 🪙 ${cost - G.save.coins} more`); return; }
+          G.save.coins -= cost;
+          G.save.clubLv[id] = lv + 1;
+          PC.audio.buy();
+          toast(`${club.name} → Lv${lv + 1}!`);
+        }
+        PC.storage.persist(G.save);
+        if (PC.onLoadoutChange) PC.onLoadoutChange();
+        buildShop(G, 'clubs');
+        updateMenu(G);
+      }));
+      wrap.appendChild(row);
+    }
+  }
+
+  // ---------- Profile (skills) ----------
+
+  function buildProfile(G) {
+    $('profile-coins').textContent = `🪙 ${G.save.coins}`;
+    const trophies = PC.TOURS.filter((t) => PC.progress.tourState(G.save, t).done).length;
+    $('profile-stats').innerHTML = `
+      <span class="stat-chip">🏃 ${G.save.stats.runs} runs</span>
+      <span class="stat-chip">⭐ Best ${G.save.stats.best === null ? '—' : scoreLabel(G.save.stats.best)}</span>
+      <span class="stat-chip">🎯 ${G.save.stats.aces} aces</span>
+      <span class="stat-chip">🏆 ${trophies}/${PC.TOURS.length} trophies</span>`;
+
+    const wrap = $('skill-list');
+    wrap.innerHTML = '';
+    for (const id of Object.keys(PC.SKILLS)) {
+      const def = PC.SKILLS[id];
+      const lvl = G.save.skills[id];
+      const maxed = lvl >= def.max;
+      const cost = PC.progress.skillCost(lvl);
+      const pips = '●'.repeat(lvl) + '○'.repeat(def.max - lvl);
+      const row = document.createElement('div');
+      row.className = 'skill-row';
+      const btn = maxed
+        ? '<button class="maxed">MAX</button>'
+        : `<button class="${G.save.coins >= cost ? '' : 'cant'}">🪙 ${cost}</button>`;
+      row.innerHTML = `
+        <div class="sw">${def.icon}</div>
+        <div class="info"><b>${def.name} · Lv${lvl}</b><small>${def.desc}</small><div class="skill-pips">${pips}</div></div>
+        ${btn}`;
+      row.querySelector('button').addEventListener('click', () => {
+        if (maxed) return;
+        if (G.save.coins < cost) { PC.audio.denied(); toast(`Need 🪙 ${cost - G.save.coins} more`); return; }
+        G.save.coins -= cost;
+        G.save.skills[id]++;
+        PC.storage.persist(G.save);
+        if (PC.onLoadoutChange) PC.onLoadoutChange();
+        PC.audio.buy();
+        buildProfile(G);
+        updateMenu(G);
+      });
+      wrap.appendChild(row);
+    }
+  }
+
+  // ---------- Tours ----------
+
+  function buildTours(G, onEnter) {
+    $('tour-coins').textContent = `🪙 ${G.save.coins}`;
+    const wrap = $('tour-list');
+    wrap.innerHTML = '';
+    PC.TOURS.forEach((tour, idx) => {
+      const theme = PC.THEMES[tour.theme];
+      const bot = PC.BOTS[tour.bot];
+      const unlocked = PC.progress.tourUnlocked(G.save, idx);
+      const st = PC.progress.tourState(G.save, tour);
+      const row = document.createElement('div');
+      row.className = 'tour-row' + (unlocked ? '' : ' locked');
+      const status = st.done
+        ? '<span class="tour-progress">🏆 Champion</span>'
+        : unlocked
+          ? `<span class="tour-progress">Round ${st.round + 1}/${tour.rounds}</span>`
+          : '🔒 Win the previous tour';
+      row.innerHTML = `
+        <div class="sw">${theme.icon}</div>
+        <div class="info">
+          <b>${tour.name}</b>
+          <small>vs ${bot.icon} ${bot.name} · stake 🪙${tour.stake} · win the pot 🪙${tour.stake * 2}<br>${status}${st.done ? '' : ` · trophy bonus 🪙${tour.reward}`}</small>
+        </div>
+        <button ${unlocked ? '' : 'disabled'}>${st.done ? 'Replay' : 'Play'}</button>`;
+      const btn = row.querySelector('button');
+      if (unlocked) btn.addEventListener('click', () => { PC.audio.tap(); onEnter(tour); });
+      wrap.appendChild(row);
+    });
   }
 
   // ---------- Results ----------
@@ -214,11 +360,15 @@ PC.ui = (function () {
     card.appendChild(totalRow);
 
     $('results-coins').innerHTML = `+🪙 ${summary.coins} earned<small>${summary.notes.join(' · ')}</small>`;
+    const dbl = $('btn-double');
+    dbl.textContent = `📺 Double Coins (+🪙${summary.coins})`;
+    show(dbl, summary.coins > 0);
     showScreen('results');
   }
 
   return {
     $, show, showScreen, toast, updateHud, holeBanner, sinkBanner,
-    showCards, hideCards, updateMenu, buildShop, buildResults, termFor, scoreLabel,
+    showCards, hideCards, updateMenu, buildShop, buildProfile, buildTours,
+    buildResults, termFor, scoreLabel, showHint, hideHint,
   };
 })();

@@ -15,6 +15,10 @@ PC.physics = (function () {
   const MAGNET_FORCE = 1000;
   const WIND_MIN_SPEED = 40;      // wind only pushes a moving ball
 
+  // Skill/equipment multipliers; sims without mods (bots) play at baseline.
+  const NEUTRAL_MODS = { powerF: 1, wobbleF: 1, guideF: 1, spinF: 1, sandF: 1, capF: 1 };
+  function modsOf(sim) { return sim.mods || NEUTRAL_MODS; }
+
   function ballRadius() { return 10; }
 
   // Current position of a (possibly moving) bumper.
@@ -35,10 +39,11 @@ PC.physics = (function () {
     let ax = 0, ay = 0;
     let water = false;
 
+    const m = modsOf(sim);
     for (const r of hole.ice) if (inRect(x, y, r)) mu = MU_ICE;
     for (const s of hole.sand) {
       if (Math.hypot(x - s.x, y - s.y) < s.r) {
-        mu = (card === 'sandcut') ? MU_GRASS : MU_SAND;
+        mu = (card === 'sandcut') ? MU_GRASS : MU_SAND * m.sandF;
         sim._inSand = true;
       }
     }
@@ -48,7 +53,7 @@ PC.physics = (function () {
     mu *= theme.muScale * ballSpec.muF;
     if (card === 'backspin') {
       const speed = Math.hypot(sim.ball.vx, sim.ball.vy);
-      if (speed < 280) mu *= 4;
+      if (speed < 280) mu *= 4 * m.spinF;
     }
     return { mu, ax, ay, water };
   }
@@ -148,7 +153,7 @@ PC.physics = (function () {
   function checkCup(sim) {
     const { hole, ball, ballSpec, card } = sim;
     const d = Math.hypot(ball.x - hole.cup.x, ball.y - hole.cup.y);
-    const capR = hole.cupR * ballSpec.capF;
+    const capR = hole.cupR * ballSpec.capF * modsOf(sim).capF;
     const speed = Math.hypot(ball.vx, ball.vy);
     const maxSink = card === 'magnet' ? SINK_SPEED + 70 : SINK_SPEED;
 
@@ -236,11 +241,12 @@ PC.physics = (function () {
   }
 
   function shoot(sim, dirx, diry, power01) {
-    let speed = MAX_POWER_SPEED * power01;
+    const m = modsOf(sim);
+    let speed = MAX_POWER_SPEED * power01 * m.powerF;
     let ang = Math.atan2(diry, dirx);
     if (sim.card === 'power') {
       speed *= 1.45;
-      ang += (sim.shotRng ? (sim.shotRng.next() * 2 - 1) : (Math.random() * 2 - 1)) * 0.07; // ±4°
+      ang += (sim.shotRng ? (sim.shotRng.next() * 2 - 1) : (Math.random() * 2 - 1)) * 0.07 * m.wobbleF;
     }
     sim.ball.vx = Math.cos(ang) * speed;
     sim.ball.vy = Math.sin(ang) * speed;
@@ -254,12 +260,13 @@ PC.physics = (function () {
       hole: sim.hole,
       theme: sim.theme,
       ballSpec: sim.ballSpec,
+      mods: sim.mods,
       card: sim.card === 'power' ? null : sim.card, // don't leak power randomness
       time: sim.time,
       events: [],
       ball: { x: sim.ball.x, y: sim.ball.y, vx: 0, vy: 0, moving: true, bounces: 0 },
     };
-    let speed = MAX_POWER_SPEED * power01;
+    let speed = MAX_POWER_SPEED * power01 * modsOf(sim).powerF;
     if (sim.card === 'power') speed *= 1.45;
     const ang = Math.atan2(diry, dirx);
     clone.ball.vx = Math.cos(ang) * speed;
@@ -283,12 +290,13 @@ PC.physics = (function () {
       hole: sim.hole,
       theme: sim.theme,
       ballSpec: sim.ballSpec,
+      mods: sim.mods,
       card: null,
       time: sim.time,
       events: [],
       ball: { x: sim.ball.x, y: sim.ball.y, vx: 0, vy: 0, moving: true, bounces: 0 },
     };
-    const speed = MAX_POWER_SPEED * power01;
+    const speed = MAX_POWER_SPEED * power01 * modsOf(sim).powerF;
     const ang = Math.atan2(diry, dirx);
     clone.ball.vx = Math.cos(ang) * speed;
     clone.ball.vy = Math.sin(ang) * speed;

@@ -219,7 +219,8 @@ PC.render = (function () {
     const aim = G.aim;
     if (!aim || aim.power <= 0.02) return;
     const ball = G.sim.ball;
-    const len = 60 + aim.power * 240;
+    const guideF = (G.mods && G.mods.guideF) || 1;
+    const len = (60 + aim.power * 240) * guideF;
     const maxed = aim.power >= 0.999;
 
     // power ring (gold at full power)

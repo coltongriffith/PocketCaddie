@@ -32,9 +32,12 @@
   <div id="card-bar" class="hidden">
     <div class="card-bar-title">Pick a caddie card</div>
     <div id="card-list"></div>
+    <button id="btn-reroll" class="ad-chip hidden">📺 Reroll cards</button>
   </div>
 
   <button id="btn-mulligan" class="hidden">↩ Mulligan</button>
+  <button id="btn-rescue" class="hidden">📺 Undo Shot</button>
+  <div id="hint" class="hidden"></div>
 
   <div id="toast" class="hidden"></div>
 
@@ -45,7 +48,8 @@
       <p class="tagline">Pull back. Pick a card. Sink it.</p>
       <button class="big-btn primary" id="btn-play">▶ Quick Run</button>
       <button class="big-btn" id="btn-daily">📅 Daily Challenge <span id="daily-streak"></span></button>
-      <button class="big-btn" id="btn-versus">⚔️ Versus Bot</button>
+      <button class="big-btn" id="btn-versus">🏆 Tour Mode</button>
+      <button class="big-btn" id="btn-profile">👤 My Caddie</button>
       <button class="big-btn" id="btn-shop">🛍 Pro Shop</button>
       <button class="big-btn" id="btn-help">❓ How to Play</button>
       <div class="menu-footer">
@@ -66,6 +70,7 @@
       </div>
       <div class="tabs">
         <button class="tab active" data-tab="balls">Balls</button>
+        <button class="tab" data-tab="clubs">Clubs</button>
         <button class="tab" data-tab="trails">Trails</button>
         <button class="tab" data-tab="courses">Courses</button>
       </div>
@@ -90,12 +95,39 @@
     </div>
   </div>
 
+  <!-- My Caddie (skills + stats) -->
+  <div id="screen-profile" class="screen hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <button class="back-btn" data-back>‹</button>
+        <h2>My Caddie</h2>
+        <div class="hud-pill" id="profile-coins">🪙 0</div>
+      </div>
+      <div id="profile-stats"></div>
+      <div id="skill-list"></div>
+    </div>
+  </div>
+
+  <!-- Tour mode -->
+  <div id="screen-tour" class="screen hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <button class="back-btn" data-back>‹</button>
+        <h2>Tour Mode</h2>
+        <div class="hud-pill" id="tour-coins">🪙 0</div>
+      </div>
+      <p class="tour-blurb">Match play, 3 holes, coins on the line. Win 3 rounds to take the trophy and unlock the next tour. Courses are fixed — learn them.</p>
+      <div id="tour-list"></div>
+    </div>
+  </div>
+
   <!-- Results -->
   <div id="screen-results" class="screen hidden">
     <div class="panel">
       <div class="panel-head"><span></span><h2 id="results-title">Run Complete</h2><span></span></div>
       <div id="scorecard"></div>
       <div id="results-coins"></div>
+      <button id="btn-double" class="big-btn ad-btn hidden">📺 Double Coins</button>
       <div class="results-btns">
         <button class="big-btn primary" id="btn-again">↻ One More Run</button>
         <button class="big-btn" id="btn-results-menu">Menu</button>
@@ -107,7 +139,9 @@
 <script src="js/rng.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/ads.js"></script>
 <script src="js/cards.js"></script>
+<script src="js/progress.js"></script>
 <script src="js/themes.js"></script>
 <script src="js/holes.js"></script>
 <script src="js/physics.js"></script>

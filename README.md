@@ -28,7 +28,8 @@ Then open `http://localhost:8080`. It also works opened directly as a file (`ind
   - 🏖️ **Sand Cutter** — bunkers don't slow you (only dealt when there's sand)
   - 🧭 **Wind Read** — live true-trajectory preview while aiming
 - **3-hole runs.** Procedurally generated from six hole archetypes (fairway, dogleg, water carry, pinball alley, ice rink, slalom squeeze), with difficulty ramping inside the run.
-- **Versus mode.** Match play against three AI caddies of escalating skill — 🐢 Putt-Putt Pete, 🤖 Birdie Bot, 🦅 Ace Iverson. Bots plan by *simulating candidate shots with the real physics engine* and execute with skill-based noise; their turn plays out as an animated ghost ball. Win holes, win the match, win the wager. Beat one to unlock the next.
+- **Tour Mode.** Match play with coins at stake against three AI caddies — 🐢 Putt-Putt Pete, 🤖 Birdie Bot, 🦅 Ace Iverson — across three tours (Willow Meadow Open → Dune Drift Classic → Caldera Championship). Pay the entry stake, win the pot, take 3 rounds to claim the trophy and unlock the next tour. Tour courses are *fixed* (seeded), so they're learnable. Bots plan by simulating candidate shots with the real physics engine and execute with skill-based noise; their turn plays out as an animated ghost ball.
+- **Progression.** Five trainable skills (💪 Power, 🎯 Accuracy, 🌀 Spin, 🛟 Recovery, 🤏 Touch) and upgradeable clubs with rarity tiers (Starter Sticks → Fairway Forged / Aero Carbon → Tour Blades, Lv1–5). All of it maps onto real physics multipliers — power raises shot speed, recovery softens sand, touch widens the cup sweet-spot.
 - **Hazards.** Sand, water/lava (+1 penalty), ice, slopes, bumpers, *moving* bumpers, and per-hole wind that pushes every rolling ball.
 - **Economy.** Coins for finishing holes, big bonuses for birdies/eagles/aces and under-par runs. Spend them in the Pro Shop on:
   - **Balls** with real physics differences (bouncier, wind-resistant, lower friction, bigger cup sweet-spot)
@@ -36,6 +37,9 @@ Then open `http://localhost:8080`. It also works opened directly as a file (`ind
   - **Courses** — 5 themes that change palette, hazard mix, and physics (Lunar Links has low traction and brutal solar wind)
 - **Daily Challenge.** Seeded from the calendar date, so everyone on Earth gets the same 3 holes. Tracks your best score per day and your completion streak. Wordle, but golf.
 - **Retention hooks.** Per-course personal bests ("Course best: -2 — tied it!"), hot-streak coin multipliers for consecutive under-par runs, splash-free bonuses, near-miss feedback ("Lipped out!"), screen shake, and haptics on mobile.
+
+- **Monetization-ready.** An ad abstraction layer (`js/ads.js`) with four designed rewarded placements — double coins at results, reroll dealt cards, undo a shot, free tour entry when broke — plus capped interstitials (every 3rd run). In dev it shows a simulated ad; on a CrazyGames domain (or with `?cgsdk=1`) it auto-loads their SDK and serves real ads. Adding Poki/AdMob is one more adapter, zero game-code changes.
+- **FTUE.** First-ever run starts on a hand-authored tutorial hole with step hints (pick a card → pull back and release). Portal players bounce in seconds; this is the polish bar submissions need.
 
 Everything persists in `localStorage` — fully offline.
 
@@ -48,7 +52,9 @@ Plain ES5-compatible scripts under a single `PC` namespace, loaded in order — 
 | `js/rng.js` | Seeded RNG (mulberry32) — powers deterministic dailies |
 | `js/audio.js` | WebAudio synth SFX (no audio files) |
 | `js/storage.js` | Save data + ball/trail catalogs |
+| `js/ads.js` | Ad abstraction: stub adapter (dev) + CrazyGames SDK adapter |
 | `js/cards.js` | Caddie card definitions & dealing |
+| `js/progress.js` | Skills, clubs, tours; computes physics multipliers from the loadout |
 | `js/themes.js` | 5 course themes: palette, hazard weights, physics flavor |
 | `js/holes.js` | Procedural hole generator (6 templates + sanitizer) |
 | `js/physics.js` | Ball sim: friction surfaces, wind, slopes, collisions, cup, all card effects, shot simulator |

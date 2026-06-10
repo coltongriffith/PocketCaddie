@@ -216,3 +216,18 @@ PC.genHole = (function () {
     return hole;
   };
 })();
+
+// Hand-authored first hole for the tutorial: dead simple, no hazards,
+// forgiving cup.
+PC.tutorialHole = function (themeId) {
+  return {
+    w: 720, h: 1080, themeId,
+    par: 2, label: 'First Tee',
+    tee: { x: 360, y: 950 },
+    cup: { x: 360, y: 230 },
+    cupR: 18,
+    wind: { x: 0, y: 0, mag: 0 },
+    walls: [], bumpers: [], sand: [], water: [], ice: [], slopes: [],
+    margin: 26,
+  };
+};

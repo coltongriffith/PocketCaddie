@@ -34,6 +34,13 @@ PC.storage = (function () {
     pb: {},             // courseId -> best quick-run score
     hotStreak: 0,       // consecutive under-par quick runs
     botsBeaten: {},     // botId -> true
+    skills: { power: 0, accuracy: 0, spin: 0, recovery: 0, touch: 0 },
+    clubs: { starter: true },
+    club: 'starter',
+    clubLv: { starter: 1 },
+    tours: {},          // tourId -> { round, done }
+    tutorialDone: false,
+    runsCompleted: 0,
     stats: { runs: 0, best: null, aces: 0 },
   };
 

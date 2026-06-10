@@ -17,6 +17,7 @@ PC.todayKey = function () {
     ctx: null,
     view: { scale: 1, ox: 0, oy: 0, dpr: 1 },
     save: PC.storage.load(),
+    mods: null,           // skill/equipment physics multipliers
     state: 'menu',        // menu | playing | results
     sub: null,            // pick | aim | roll | sunk | bot | botdone | done
     run: null,
@@ -25,19 +26,26 @@ PC.todayKey = function () {
     aim: null,
     fx: [],
     shake: 0,
-    shotCard: null,       // card id active for the current shot
+    shotCard: null,
     mulligan: { charged: false },
-    preShot: null,        // { x, y, strokes } snapshot for water reset + mulligan
+    preShot: null,
     ballHidden: false,
-    botSim: null,         // ghost opponent sim during versus turns
+    botSim: null,
     botHidden: false,
     botStrokes: 0,
     botPre: null,
+    rerollUsed: false,
+    rescueUsed: false,
+    tutorialActive: false,
+    hintAimShown: false,
     dealtCards: null,
     cardRng: PC.rng.random(),
   };
   G.ctx = G.canvas.getContext('2d');
   PC.audio.setEnabled(G.save.sound);
+  G.mods = PC.progress.getMods(G.save);
+  PC.onLoadoutChange = () => { G.mods = PC.progress.getMods(G.save); };
+  PC.ads.init();
 
   function vibrate(pattern) {
     if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
@@ -88,18 +96,63 @@ PC.todayKey = function () {
       penalties: 0,
       notes: [],
     };
-    if (mode === 'versus') {
-      G.run.botId = PC.bot.nextOpponent(G.save);
-      G.run.holesWon = { p: 0, b: 0 };
-      G.run.botScores = [];
-      const bot = PC.BOTS[G.run.botId];
-      setTimeout(() => ui.toast(`⚔️ Match play vs ${bot.icon} ${bot.name} — "${bot.taunt}"`, 2400), 500);
-    }
-    G.theme = PC.THEMES[themeId];
+    G.tutorialActive = !G.save.tutorialDone && mode === 'quick';
+    if (G.tutorialActive) G.run.holes[0] = PC.tutorialHole(themeId);
+    beginRun();
+  }
+
+  // Tour matches: fixed seeds per round so courses are learnable.
+  function startTour(tour, freeEntry) {
+    G.lastMode = 'tour';
+    G.lastTour = tour;
+    const st = PC.progress.tourState(G.save, tour);
+    const round = Math.min(st.round, tour.rounds - 1);
+    G.run = {
+      mode: 'versus',
+      tour,
+      stake: tour.stake,
+      freeEntry,
+      themeId: tour.theme,
+      rng: PC.rng.random(),
+      holes: [0, 1, 2].map((i) =>
+        PC.genHole(PC.rng.make(PC.rng.hash(`${tour.id}-r${round}-h${i}`)), tour.theme, i)),
+      holeIndex: 0,
+      strokes: 0,
+      scores: [],
+      coins: 0,
+      penalties: 0,
+      notes: [],
+      botId: tour.bot,
+      holesWon: { p: 0, b: 0 },
+      botScores: [],
+    };
+    G.tutorialActive = false;
+    const bot = PC.BOTS[tour.bot];
+    setTimeout(() => ui.toast(`⚔️ ${tour.name} R${round + 1} vs ${bot.icon} ${bot.name}`, 2400), 500);
+    beginRun();
+  }
+
+  function beginRun() {
+    G.theme = PC.THEMES[G.run.themeId];
     G.state = 'playing';
+    PC.ads.gameplayStart();
     ui.showScreen(null);
     ui.show($('hud'), true);
     loadHole();
+  }
+
+  function enterTour(tour) {
+    if (G.save.coins >= tour.stake) {
+      G.save.coins -= tour.stake;
+      PC.storage.persist(G.save);
+      ui.toast(`Stake paid 🪙${tour.stake} — win the pot!`);
+      startTour(tour, false);
+    } else {
+      PC.ads.showRewarded('stake', (ok) => {
+        if (ok) { ui.toast('Free entry — win the pot!'); startTour(tour, true); }
+        else ui.toast(`Need 🪙${tour.stake} to enter`);
+      });
+    }
   }
 
   function loadHole() {
@@ -108,6 +161,7 @@ PC.todayKey = function () {
       hole,
       theme: G.theme,
       ballSpec: PC.BALLS[G.save.ball] || PC.BALLS.standard,
+      mods: G.mods,
       card: null,
       time: 0,
       events: [],
@@ -121,9 +175,12 @@ PC.todayKey = function () {
     G.ballHidden = false;
     G.botSim = null;
     G.botHidden = false;
+    G.rerollUsed = false;
+    G.rescueUsed = false;
     G.fx = [];
     G.aim = null;
     ui.show($('btn-mulligan'), false);
+    ui.show($('btn-rescue'), false);
     ui.updateHud(G);
     ui.holeBanner(G);
     enterCardPick();
@@ -137,15 +194,29 @@ PC.todayKey = function () {
       G.shotCard = card.id;
       G.sim.card = card.id === 'mulligan' ? null : card.id;
       ui.hideCards();
+      ui.show($('btn-reroll'), false);
       G.sub = 'aim';
+      if (G.tutorialActive && !G.hintAimShown) {
+        G.hintAimShown = true;
+        ui.showHint('👆 Touch & drag anywhere to pull back, then release to shoot', 'center');
+      }
     });
+    ui.show($('btn-reroll'), !G.rerollUsed && !G.tutorialActive);
+    ui.show($('btn-rescue'),
+      G.run.strokes > 0 && !G.mulligan.charged && !G.rescueUsed && !G.tutorialActive && !!G.preShot);
+    if (G.tutorialActive && !G.hintCardsShown) {
+      G.hintCardsShown = true;
+      ui.showHint('🃏 Pick a caddie card — each one bends this shot’s physics', 'bottom');
+    }
   }
 
   function takeShot(dirx, diry, power) {
+    ui.hideHint();
     G.preShot = { x: G.sim.ball.x, y: G.sim.ball.y, strokes: G.run.strokes };
     G.run.strokes++;
     if (G.shotCard === 'mulligan') G.mulligan.charged = true;
     ui.show($('btn-mulligan'), false);
+    ui.show($('btn-rescue'), false);
     PC.physics.shoot(G.sim, dirx, diry, power);
     G.sub = 'roll';
     PC.audio.hit(power);
@@ -170,7 +241,6 @@ PC.todayKey = function () {
     }
   }
 
-  // ball-shrinking-into-cup effect
   function spawnSinkAnim(cup, color) {
     G.fx.push({ kind: 'dot', x: cup.x, y: cup.y, vx: 0, vy: 0, r: 10, color: color || '#ffffff', life: 0.35, maxLife: 0.35 });
   }
@@ -223,7 +293,6 @@ PC.todayKey = function () {
     ui.updateHud(G);
     const hole = G.sim.hole;
 
-    // mercy rule: cap a blowout hole
     if (G.run.strokes >= hole.par + 4) {
       ui.toast('Picking up — max strokes');
       finishHole(hole.par + 4);
@@ -245,6 +314,8 @@ PC.todayKey = function () {
     G.sub = 'sunk';
     ui.hideCards();
     ui.show($('btn-mulligan'), false);
+    ui.show($('btn-rescue'), false);
+    if (G.run.strokes === 1) PC.ads.happy();
 
     const t = ui.termFor(G.run.strokes, hole.par);
     ui.sinkBanner(t.text, t.cls === 'great' ? '#ffd95e' : t.cls === 'bad' ? '#ff8a8a' : '#9dffb0');
@@ -272,6 +343,13 @@ PC.todayKey = function () {
       G.save.stats.aces++;
       G.run.notes.push('Ace bonus!');
     }
+    if (G.tutorialActive && G.run.holeIndex === 0) {
+      G.save.tutorialDone = true;
+      G.tutorialActive = false;
+      PC.storage.persist(G.save);
+      ui.hideHint();
+      ui.toast('Nice! You’re ready. ⛳');
+    }
     if (G.run.mode === 'versus') {
       startBotTurn();
       return;
@@ -294,6 +372,7 @@ PC.todayKey = function () {
     G.sub = 'bot';
     ui.hideCards();
     ui.show($('btn-mulligan'), false);
+    ui.show($('btn-rescue'), false);
     const hole = G.sim.hole;
     const bot = PC.BOTS[G.run.botId];
     G.botSim = {
@@ -423,25 +502,38 @@ PC.todayKey = function () {
     }
 
     if (G.run.mode === 'versus') {
+      const tour = G.run.tour;
       const bot = PC.BOTS[G.run.botId];
+      const stake = G.run.stake;
       const { p, b } = G.run.holesWon;
       if (p > b) {
-        G.run.coins += bot.reward;
-        notes.push(`Match won +${bot.reward}`);
-        if (!G.save.botsBeaten[G.run.botId]) {
-          G.save.botsBeaten[G.run.botId] = true;
-          const next = PC.bot.nextOpponent(G.save);
-          if (!G.save.botsBeaten[next]) notes.push(`${PC.BOTS[next].icon} ${PC.BOTS[next].name} awaits…`);
+        G.run.coins += stake * 2;
+        notes.push(`Won the pot 🪙${stake * 2}`);
+        const st = PC.progress.tourState(G.save, tour);
+        if (!st.done) {
+          const newSt = { round: st.round + 1, done: st.round + 1 >= tour.rounds };
+          G.save.tours[tour.id] = newSt;
+          if (newSt.done) {
+            G.run.coins += tour.reward;
+            notes.push(`🏆 ${tour.name} CHAMPION +${tour.reward}`);
+            const next = PC.progress.currentTour(G.save);
+            if (next) notes.push(`${PC.THEMES[next.theme].icon} ${next.name} unlocked!`);
+            outcomeTitle = '🏆 Tour Champion!';
+          } else {
+            notes.push(`Round ${newSt.round}/${tour.rounds} of ${tour.name}`);
+            outcomeTitle = `You beat ${bot.name}!`;
+          }
+        } else {
+          outcomeTitle = `You beat ${bot.name}!`;
         }
-        outcomeTitle = `You beat ${bot.name}!`;
         PC.audio.win();
+        PC.ads.happy();
       } else if (p === b) {
-        G.run.coins += 15;
-        notes.push('Drawn match +15');
+        if (!G.run.freeEntry) { G.run.coins += stake; notes.push('Drawn — stake returned'); }
+        else notes.push('Drawn match');
         outcomeTitle = `Drew with ${bot.name}`;
       } else {
-        G.run.coins += 5;
-        notes.push('Consolation +5');
+        notes.push('Stake lost — run it back?');
         outcomeTitle = `${bot.name} takes it`;
         PC.audio.lose();
       }
@@ -449,14 +541,21 @@ PC.todayKey = function () {
 
     G.save.coins += G.run.coins;
     G.save.stats.runs++;
+    G.save.runsCompleted++;
     if (G.save.stats.best === null || total < G.save.stats.best) G.save.stats.best = total;
     PC.storage.persist(G.save);
     if (G.run.mode !== 'versus') PC.audio.coin();
+    PC.ads.gameplayStop();
 
-    G.state = 'results';
-    ui.show($('hud'), false);
-    ui.hideCards();
-    ui.buildResults(G, { coins: G.run.coins, notes, outcomeTitle });
+    const showResults = () => {
+      G.state = 'results';
+      ui.show($('hud'), false);
+      ui.hideCards();
+      ui.buildResults(G, { coins: G.run.coins, notes, outcomeTitle });
+    };
+    // capped interstitial: every 3rd completed run
+    if (G.save.runsCompleted % 3 === 0) PC.ads.showInterstitial(showResults);
+    else showResults();
   }
 
   function quitRun() {
@@ -464,27 +563,68 @@ PC.todayKey = function () {
     G.run = null;
     G.sim = null;
     G.botSim = null;
+    PC.ads.gameplayStop();
+    ui.hideHint();
     ui.show($('hud'), false);
     ui.hideCards();
     ui.show($('btn-mulligan'), false);
+    ui.show($('btn-rescue'), false);
     ui.updateMenu(G);
     ui.showScreen('menu');
   }
 
-  // ---------- Mulligan ----------
+  // ---------- Mulligan / rescue ----------
 
-  $('btn-mulligan').addEventListener('click', () => {
-    if (!G.mulligan.charged || !G.preShot) return;
-    G.mulligan.charged = false;
+  function undoShot() {
     G.sim.ball.x = G.preShot.x;
     G.sim.ball.y = G.preShot.y;
     G.sim.ball.vx = 0; G.sim.ball.vy = 0;
     G.run.strokes = G.preShot.strokes;
     ui.show($('btn-mulligan'), false);
-    ui.toast('Mulligan! Shot undone');
+    ui.show($('btn-rescue'), false);
     PC.audio.card();
     ui.updateHud(G);
     enterCardPick();
+  }
+
+  $('btn-mulligan').addEventListener('click', () => {
+    if (!G.mulligan.charged || !G.preShot) return;
+    G.mulligan.charged = false;
+    ui.toast('Mulligan! Shot undone');
+    undoShot();
+  });
+
+  $('btn-rescue').addEventListener('click', () => {
+    if (!G.preShot || G.rescueUsed) return;
+    PC.ads.showRewarded('rescue', (ok) => {
+      if (!ok || G.sub !== 'pick') return;
+      G.rescueUsed = true;
+      ui.toast('Shot undone!');
+      undoShot();
+    });
+  });
+
+  $('btn-reroll').addEventListener('click', () => {
+    if (G.rerollUsed || G.sub !== 'pick') return;
+    PC.ads.showRewarded('reroll', (ok) => {
+      if (!ok || G.sub !== 'pick') return;
+      G.rerollUsed = true;
+      PC.audio.card();
+      enterCardPick();
+    });
+  });
+
+  $('btn-double').addEventListener('click', () => {
+    if (G.state !== 'results' || !G.run || G.run.doubled || !G.run.coins) return;
+    PC.ads.showRewarded('double', (ok) => {
+      if (!ok || !G.run) return;
+      G.run.doubled = true;
+      G.save.coins += G.run.coins;
+      PC.storage.persist(G.save);
+      PC.audio.coin();
+      ui.show($('btn-double'), false);
+      $('results-coins').innerHTML = `+🪙 ${G.run.coins * 2} earned<small>📺 Doubled!</small>`;
+    });
   });
 
   // ---------- Aiming input ----------
@@ -500,6 +640,7 @@ PC.todayKey = function () {
   G.canvas.addEventListener('pointerdown', (e) => {
     PC.audio.unlock();
     if (G.state !== 'playing' || G.sub !== 'aim') return;
+    ui.hideHint();
     drag = { sx: e.clientX, sy: e.clientY, id: e.pointerId, max: pullMax(), maxed: false };
     G.canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
@@ -537,11 +678,20 @@ PC.todayKey = function () {
 
   $('btn-play').addEventListener('click', () => { PC.audio.unlock(); PC.audio.tap(); startRun('quick'); });
   $('btn-daily').addEventListener('click', () => { PC.audio.unlock(); PC.audio.tap(); startRun('daily'); });
-  $('btn-versus').addEventListener('click', () => { PC.audio.unlock(); PC.audio.tap(); startRun('versus'); });
+  $('btn-versus').addEventListener('click', () => {
+    PC.audio.unlock(); PC.audio.tap();
+    ui.buildTours(G, enterTour);
+    ui.showScreen('tour');
+  });
+  $('btn-profile').addEventListener('click', () => { PC.audio.tap(); ui.buildProfile(G); ui.showScreen('profile'); });
   $('btn-shop').addEventListener('click', () => { PC.audio.tap(); ui.buildShop(G, 'balls'); ui.showScreen('shop'); });
   $('btn-help').addEventListener('click', () => { PC.audio.tap(); ui.showScreen('help'); });
   $('btn-quit').addEventListener('click', quitRun);
-  $('btn-again').addEventListener('click', () => { PC.audio.tap(); startRun(G.lastMode || 'quick'); });
+  $('btn-again').addEventListener('click', () => {
+    PC.audio.tap();
+    if (G.lastMode === 'tour' && G.lastTour) enterTour(G.lastTour);
+    else startRun(G.lastMode || 'quick');
+  });
   $('btn-results-menu').addEventListener('click', quitRun);
   $('btn-sound').addEventListener('click', () => {
     G.save.sound = !G.save.sound;
@@ -571,7 +721,6 @@ PC.todayKey = function () {
       if (G.sub === 'roll') {
         PC.physics.step(G.sim, dt);
         handleEvents();
-        // trail particles
         const ball = G.sim.ball;
         const sp = Math.hypot(ball.vx, ball.vy);
         if (ball.moving && sp > 120) {
@@ -596,7 +745,6 @@ PC.todayKey = function () {
         handleBotEvents();
       }
 
-      // particles
       for (let i = G.fx.length - 1; i >= 0; i--) {
         const p = G.fx[i];
         p.life -= dt;

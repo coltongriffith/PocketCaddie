@@ -232,6 +232,132 @@ canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: 
 #results-coins small { display: block; color: #cfe7d4; font-weight: 600; font-size: 12px; }
 .results-btns { display: flex; flex-direction: column; gap: 8px; }
 
+/* ---------- Ads ---------- */
+#ad-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(2, 10, 5, 0.92);
+  display: flex; align-items: center; justify-content: center;
+}
+.ad-box {
+  text-align: center;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 20px;
+  padding: 28px 34px;
+}
+.ad-tag {
+  display: inline-block;
+  background: #ffd95e; color: #1c1500;
+  font-size: 11px; font-weight: 900; letter-spacing: 2px;
+  border-radius: 6px; padding: 3px 8px; margin-bottom: 10px;
+}
+.ad-label { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+.ad-count { font-size: 44px; font-weight: 900; color: #ffd95e; }
+.ad-box small { display: block; margin-top: 10px; font-size: 10.5px; opacity: 0.6; max-width: 220px; }
+
+.ad-chip {
+  display: block; margin: 10px auto 0;
+  background: rgba(255, 217, 94, 0.14);
+  border: 1px solid rgba(255, 217, 94, 0.5);
+  color: #ffd95e;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 12.5px; font-weight: 800;
+  cursor: pointer;
+}
+.ad-btn {
+  background: linear-gradient(160deg, #ffd95e, #dfa72e) !important;
+  color: #231a00 !important;
+  margin-bottom: 10px;
+}
+#btn-rescue {
+  position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 158px);
+  z-index: 16;
+  background: linear-gradient(160deg, #2fa6a0, #1c7c77);
+  color: #fff; border: none; border-radius: 999px;
+  padding: 10px 16px; font-size: 14px; font-weight: 800;
+  box-shadow: 0 4px 16px rgba(31, 127, 122, 0.55);
+  cursor: pointer;
+}
+
+/* ---------- Tutorial hints ---------- */
+#hint {
+  position: absolute; left: 50%; z-index: 26;
+  background: #ffd95e; color: #231a00;
+  font-weight: 800; font-size: 14px;
+  padding: 11px 18px; border-radius: 14px;
+  max-width: 82vw; text-align: center;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+  pointer-events: none;
+  animation: hintBob 1.2s ease-in-out infinite;
+}
+#hint.bottom { bottom: calc(env(safe-area-inset-bottom, 0px) + 205px); }
+#hint.center { top: 40%; }
+@keyframes hintBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -7px); }
+}
+
+/* ---------- Profile / skills ---------- */
+#profile-stats {
+  display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+  margin-bottom: 14px;
+}
+.stat-chip {
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px; font-weight: 700;
+}
+.skill-row {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.skill-row .sw { font-size: 24px; width: 34px; text-align: center; flex-shrink: 0; }
+.skill-row .info { flex: 1; min-width: 0; }
+.skill-row .info b { font-size: 14px; display: block; }
+.skill-row .info small { font-size: 11px; opacity: 0.7; display: block; }
+.skill-pips { letter-spacing: 1.5px; font-size: 10px; color: #ffd95e; margin-top: 3px; }
+.skill-row button {
+  border: none; border-radius: 999px; padding: 8px 13px;
+  font-size: 12px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+  background: #ffd95e; color: #1c1500;
+}
+.skill-row button.cant { background: rgba(255,255,255,0.14); color: #b9ccbd; }
+.skill-row button.maxed { background: #2a8f4c; color: #fff; }
+
+/* ---------- Tours ---------- */
+.tour-blurb { font-size: 12.5px; opacity: 0.75; line-height: 1.45; margin-bottom: 12px; text-align: center; }
+.tour-row {
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.tour-row.locked { opacity: 0.5; }
+.tour-row .sw { font-size: 28px; width: 40px; text-align: center; flex-shrink: 0; }
+.tour-row .info { flex: 1; min-width: 0; }
+.tour-row .info b { font-size: 14.5px; display: block; }
+.tour-row .info small { font-size: 11.5px; opacity: 0.75; display: block; line-height: 1.4; }
+.tour-progress { color: #ffd95e; font-weight: 800; }
+.tour-row button {
+  border: none; border-radius: 999px; padding: 9px 15px;
+  font-size: 12.5px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+  background: linear-gradient(160deg, #43c463, #1f8f43); color: #fff;
+}
+.tour-row button:disabled { background: rgba(255,255,255,0.12); color: #9ab3a0; }
+.rarity-Common { color: #cfe7d4; }
+.rarity-Rare { color: #6fc2ff; }
+.rarity-Epic { color: #c99aff; }
+.upg-btn { background: rgba(111, 194, 255, 0.2) !important; color: #9fd8ff !important; border: 1px solid rgba(111,194,255,0.5) !important; margin-left: 4px; }
+
 @media (min-height: 760px) {
   .caddie-card .ic { font-size: 30px; }
   .caddie-card .nm { font-size: 14px; }

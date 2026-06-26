@@ -1,2 +1,20 @@
-node_modules/
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Local config & secrets
+.env
+
+# Bot outputs (per-run artifacts)
+outputs/
+
+# The user-maintained company data file is private; only the example is tracked
+data/companies.json
+
+# OS
 .DS_Store
+node_modules/

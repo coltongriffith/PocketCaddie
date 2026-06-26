@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "_comment": "Copy this file to data/companies.json and edit it with your own companies. Only 'name' is required. 'search_terms' is what the bot types into explorationmaps.com (defaults to the company name). Everything else is optional and just for your own reference.",
+  "companies": [
+    {
+      "name": "Northern Star Resources",
+      "aliases": ["Northern Star", "NST"],
+      "search_terms": ["Northern Star Resources"],
+      "hq_location": "Perth, WA, Australia",
+      "commodities": ["Gold"],
+      "sites": [
+        {
+          "site_name": "Kalgoorlie Super Pit",
+          "location": "Kalgoorlie, WA, Australia",
+          "lat": -30.7833,
+          "lon": 121.4667,
+          "commodity": "Gold"
+        }
+      ],
+      "map_notes": "Focus on WA gold assets",
+      "extra": { "ticker": "NST.AX", "website": "https://www.nsrltd.com" }
+    },
+    {
+      "name": "Ivanhoe Mines",
+      "aliases": ["Ivanhoe"],
+      "search_terms": ["Ivanhoe Mines"],
+      "hq_location": "Vancouver, BC, Canada",
+      "commodities": ["Copper", "Zinc", "PGM"],
+      "sites": [
+        {
+          "site_name": "Kamoa-Kakula",
+          "location": "Democratic Republic of the Congo",
+          "lat": -10.75,
+          "lon": 25.42,
+          "commodity": "Copper"
+        }
+      ],
+      "map_notes": "Flagship copper assets in southern Africa",
+      "extra": { "ticker": "IVN.TO" }
+    },
+    {
+      "name": "Barrick Gold",
+      "aliases": ["Barrick"],
+      "search_terms": ["Barrick Gold"],
+      "hq_location": "Toronto, ON, Canada",
+      "commodities": ["Gold", "Copper"],
+      "sites": [],
+      "map_notes": "",
+      "extra": {}
+    }
+  ]
+}

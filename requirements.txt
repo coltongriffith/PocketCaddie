@@ -1,0 +1,15 @@
+# Web UI
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+jinja2==3.1.4
+python-multipart==0.0.20
+sse-starlette==2.1.3
+
+# Browser automation.
+# NOTE: This installs the Playwright PYTHON PACKAGE only.
+# Do NOT run `playwright install` -- Chromium is preinstalled in this
+# environment at /opt/pw-browsers (PLAYWRIGHT_BROWSERS_PATH is set).
+playwright==1.49.1
+
+# Config
+python-dotenv==1.0.1

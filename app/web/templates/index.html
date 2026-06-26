@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exploration Maps Bot</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <h1>Exploration Maps Bot</h1>
+    <p class="sub">Pick a company and generate a map on <code>{{ base_url }}</code>.</p>
+
+    <form id="run-form" autocomplete="off">
+      <input
+        id="company"
+        name="company"
+        list="company-list"
+        placeholder="Start typing a company name…"
+        required>
+      <datalist id="company-list"></datalist>
+      <button id="generate" type="submit">Generate map</button>
+      <label class="dry">
+        <input type="checkbox" id="dry-run"> dry run (open site only, no search)
+      </label>
+    </form>
+    <p id="form-note" class="note"></p>
+
+    <section id="progress" hidden>
+      <h2>Progress</h2>
+      <ol id="stages">
+        {% for s in stages %}
+        <li data-stage="{{ s }}" class="stage pending"><span class="dot"></span><span class="label">{{ s }}</span></li>
+        {% endfor %}
+      </ol>
+      <button id="close-browser" hidden>Close left-open browser</button>
+    </section>
+
+    <section id="result" hidden>
+      <h2>Result</h2>
+      <div id="artifacts"></div>
+    </section>
+
+    <section id="logwrap" hidden>
+      <h2>Log</h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -71,10 +71,10 @@ def load_settings() -> Settings:
         headless=_get_bool("HEADLESS", False),
         keep_open=_get_bool("KEEP_OPEN", True),
         slowmo_ms=_get_int("SLOWMO_MS", 0),
-        chromium_path=_get(
-            "CHROMIUM_PATH",
-            "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
-        ),
+        # Empty by default: let Playwright auto-discover the browser installed
+        # by `playwright install chromium`. Set CHROMIUM_PATH only to pin a
+        # specific binary.
+        chromium_path=_get("CHROMIUM_PATH", ""),
         companies_file=_resolve(_get("COMPANIES_FILE", "data/companies.json")),
         outputs_dir=_resolve(_get("OUTPUTS_DIR", "outputs")),
         default_timeout_ms=_get_int("DEFAULT_TIMEOUT_MS", 30000),

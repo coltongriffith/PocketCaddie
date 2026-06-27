@@ -13,6 +13,12 @@ review.
 
 > Built with Python + [Playwright](https://playwright.dev/python/). The site
 > needs no login.
+>
+> **Runs on your own computer**, not a cloud service. It drives a real browser
+> and leaves the map open for you, which only works locally — so don't deploy
+> it to Vercel/serverless (the browser there is headless and gets torn down
+> after each request). GitHub just stores the code; you clone it and run it
+> here.
 
 ---
 
@@ -21,14 +27,15 @@ review.
 ```bash
 # from the project folder
 python3 -m pip install -r requirements.txt
-cp .env.example .env                 # adjust if needed (usually fine as-is)
+python3 -m playwright install chromium      # one-time: download the browser
+cp .env.example .env                         # defaults are fine to start
 cp data/companies.example.json data/companies.json
 ```
 
-> **Do not run `playwright install`.** The Chromium browser is already provided
-> at the path in `.env` (`CHROMIUM_PATH`). On your own machine, if Chromium
-> isn't at that path, either install it (`python3 -m playwright install chromium`)
-> and update `CHROMIUM_PATH`, or clear `CHROMIUM_PATH` to let Playwright find it.
+On Windows use `python` instead of `python3`. (If you're on a managed/cloud
+host that preinstalls Chromium and sets `PLAYWRIGHT_BROWSERS_PATH`, you can
+skip the `playwright install` step — the bot auto-detects the browser when
+`CHROMIUM_PATH` is left blank.)
 
 Check the browser launches:
 
@@ -97,6 +104,12 @@ python3 -m app.cli --lookup "NST"
 
 ```bash
 ./run.sh
+```
+
+On Windows (or anywhere `./run.sh` doesn't work), run the same thing directly:
+
+```bash
+python -m uvicorn app.web.server:app --host 127.0.0.1 --port 8000
 ```
 
 Open <http://127.0.0.1:8000>, start typing a company (autocomplete helps),

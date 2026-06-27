@@ -46,14 +46,18 @@ class BrowserSession:
         if self.settings.slowmo_ms:
             launch_kwargs["slow_mo"] = self.settings.slowmo_ms
 
-        chromium_path = Path(self.settings.chromium_path)
-        if chromium_path.exists():
-            launch_kwargs["executable_path"] = str(chromium_path)
-        else:
-            log.warning(
-                "Chromium not found at %s; falling back to PLAYWRIGHT_BROWSERS_PATH auto-discovery.",
-                chromium_path,
-            )
+        configured_path = (self.settings.chromium_path or "").strip()
+        if configured_path:
+            chromium_path = Path(configured_path)
+            if chromium_path.exists():
+                launch_kwargs["executable_path"] = str(chromium_path)
+            else:
+                log.warning(
+                    "CHROMIUM_PATH=%s not found; using Playwright's auto-discovered browser instead.",
+                    chromium_path,
+                )
+        # No CHROMIUM_PATH set: Playwright finds the browser installed via
+        # `playwright install chromium` (or PLAYWRIGHT_BROWSERS_PATH).
 
         log.info("Launching Chromium (headless=%s)", self.settings.headless)
         self.browser = self._pw.chromium.launch(**launch_kwargs)

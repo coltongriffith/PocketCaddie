@@ -76,6 +76,46 @@ def _cmd_browser_check(settings: Settings) -> int:
     return 0
 
 
+def _cmd_self_test(settings: Settings) -> int:
+    """Run the full pipeline against a bundled mock page (offline, no calibration)."""
+    import dataclasses
+
+    from .config import ROOT_DIR
+    from .orchestrator import run_map_job
+
+    fixture = ROOT_DIR / "tests" / "fixtures" / "mock_site.html"
+    if not fixture.exists():
+        print(f"Mock fixture not found: {fixture}")
+        return 1
+
+    test_settings = dataclasses.replace(
+        settings,
+        base_url=fixture.as_uri(),
+        headless=True,
+        keep_open=False,
+        slowmo_ms=0,
+        companies_file=ROOT_DIR / "data" / "companies.example.json",
+    )
+
+    print("Self-test: full search -> build -> screenshot against a bundled mock")
+    print("page (no internet, no calibration needed).\n")
+
+    def printer(event):
+        print(f"  [{event.stage:<8}] {event.status:<7} {event.message}")
+
+    result = run_map_job("Northern Star Resources", test_settings, progress_cb=printer, dry_run=False)
+    has_png = any(a.type == "png" for a in result.artifacts)
+    print()
+    if result.status == "succeeded" and has_png:
+        png = next(a for a in result.artifacts if a.type == "png")
+        print(f"PASS - pipeline works. Screenshot: outputs/{result.run_id}/{png.location}")
+        print("Your install is good. Next: calibrate selectors for the real site")
+        print("(python3 -m app.cli --calibrate  /  see tools/calibrate.md).")
+        return 0
+    print(f"FAIL - {result.error or 'no screenshot produced'}")
+    return 1
+
+
 def _cmd_calibrate(settings: Settings) -> int:
     """Open Playwright's codegen recorder against the site to capture selectors."""
     import os
@@ -127,6 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--list", action="store_true", help="list known companies and exit")
     p.add_argument("--lookup", metavar="QUERY", help="look up a company by name/alias")
     p.add_argument("--browser-check", action="store_true", help="launch Chromium and screenshot a blank page")
+    p.add_argument("--self-test", action="store_true", help="run the full pipeline against a bundled mock page (offline)")
     p.add_argument("--calibrate", action="store_true", help="open Playwright codegen against the site to capture selectors")
     p.add_argument("--company", metavar="NAME", help="build a map for this company")
     p.add_argument("--dry-run", action="store_true", help="with --company: navigate only, skip search/build")
@@ -147,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_lookup(settings, args.lookup)
     if args.browser_check:
         return _cmd_browser_check(settings)
+    if args.self_test:
+        return _cmd_self_test(settings)
     if args.calibrate:
         return _cmd_calibrate(settings)
     if args.company is not None:

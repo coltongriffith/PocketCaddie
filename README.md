@@ -45,7 +45,30 @@ python3 -m app.cli --browser-check
 
 ---
 
-## 2. Calibrate the site selectors (once) — IMPORTANT
+## 2. Test your install (offline, no real site needed)
+
+Before touching explorationmaps.com, confirm everything works end to end. The
+self-test runs the full search → build → screenshot pipeline against a bundled
+mock page — no internet, no calibration:
+
+```bash
+python3 -m app.cli --self-test
+```
+
+You want `PASS - pipeline works.` and a screenshot under `outputs/<run_id>/`.
+That proves Python, Playwright, the browser, and the bot's flow are all good;
+only the real site's selectors remain (next step).
+
+Other offline checks:
+
+```bash
+python3 -m app.cli --list                 # your company list loads
+python3 -m app.cli --lookup "NST"         # name/alias/fuzzy lookup works
+```
+
+---
+
+## 3. Calibrate the site selectors (once) — IMPORTANT
 
 The bot's logic is complete, but it needs to know *where* the search box, the
 results, and the map are on explorationmaps.com. Those couldn't be inspected
@@ -64,7 +87,7 @@ done, runs will fail with a clear message telling you which selector to fix.
 
 ---
 
-## 3. Maintain your company list
+## 4. Maintain your company list
 
 Edit `data/companies.json`. Only `name` is required; everything else is
 optional. `search_terms` is what the bot types into the site (defaults to the
@@ -98,7 +121,7 @@ python3 -m app.cli --lookup "NST"
 
 ---
 
-## 4. Run it
+## 5. Run it
 
 ### Web page (recommended)
 

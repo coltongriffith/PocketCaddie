@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mock Exploration Maps (test fixture)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; color: #102030; }
+    #map {
+      width: 800px; height: 480px; margin-top: 16px;
+      background: linear-gradient(135deg, #1b5e20, #a5d6a7);
+      color: #fff; display: none; align-items: center; justify-content: center;
+      font-size: 28px; border-radius: 8px;
+    }
+    .search-result { cursor: pointer; padding: 6px 0; color: #0d47a1; }
+    input[type=search] { padding: 8px 10px; font-size: 16px; min-width: 280px; }
+    button { padding: 8px 14px; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Mock Exploration Maps</h1>
+  <p>This is a local stand-in used by <code>python -m app.cli --self-test</code>.
+     It mimics the search box / results / map so the bot's full flow can be
+     tested offline, with no internet and no calibration. It is NOT the real
+     site.</p>
+
+  <input type="search" placeholder="Search company">
+  <button type="submit">Search</button>
+  <ul id="results"></ul>
+  <div id="map">MAP RENDERED</div>
+
+  <script>
+    document.querySelector("button[type=submit]").addEventListener("click", function () {
+      var term = document.querySelector("input[type=search]").value || "(empty)";
+      var ul = document.getElementById("results");
+      ul.innerHTML = '<li class="search-result">Result for ' + term + '</li>';
+      ul.querySelector(".search-result").addEventListener("click", function () {
+        document.getElementById("map").style.display = "flex";
+      });
+    });
+  </script>
+</body>
+</html>

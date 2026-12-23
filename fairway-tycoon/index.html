@@ -133,6 +133,9 @@ body.sidemode #top,body.sidemode #bot,body.sidemode #rot,body.sidemode #evbar,bo
 .st-bar{height:7px;background:#0001;border-radius:4px;margin:4px 0 2px;overflow:hidden}.st-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9a24a,#f2d27a)}.st-log{font-size:12px;padding:4px 0;border-bottom:1px solid #0001}
 .pl-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
 @media(max-width:600px){#sidehud .sh-top{font-size:11px;top:6px;max-width:96vw;overflow:auto}#sidehud .sh-bar{width:140px}#sidehud .sh-power{bottom:100px}}
+.rg{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed #0002}.rg small{display:block;opacity:.8}.rg-dot{width:14px;height:14px;border-radius:50%;border:2px solid #3a2810;flex:none;margin-top:3px}.chip{font-size:10px;background:#3a2810;color:#fff6d6;padding:1px 6px;border-radius:8px}
+#tb_daily.dot{position:relative}#tb_daily.dot:after{content:'';position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#e74c3c;border:1.5px solid #fff}
+.mt-box{background:#fff6d6;border-left:4px solid #b3121b;padding:8px 10px;margin:6px 0 10px}.mt-box small{display:block;opacity:.8;margin:2px 0 6px}.mt-card{border-collapse:collapse;font-size:12px;width:100%;margin-bottom:8px}.mt-card td,.mt-card th{border:1px solid #0002;padding:3px;text-align:center}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="top"></div>
@@ -815,7 +818,7 @@ const _d=new THREE.Object3D(),_c=new THREE.Color(),_q=new THREE.Quaternion();
 function lookCol(g){if(!g._c3){const L=g.look||STAFFLOOK;g._c3={shirt:new THREE.Color(L.shirt||'#2e8b3a'),pants:new THREE.Color(L.pants||'#333'),cap:new THREE.Color(L.cap||'#fff'),skin:new THREE.Color(L.skin||'#e0ac69')};}return g._c3;}
 function v3PeopleUpdate(time){const n={leg:0,torso:0,arm:0,head:0,cap:0,club:0,bag:0,cart:0};
  const put=(k,x,y,z,ry,rx,rz,sx,sy,sz,col)=>{const im=PP[k];const i=n[k];if(i>=im.instanceMatrix.count)return;_d.position.set(x,y,z);_d.rotation.set(rx||0,ry,rz||0,'YXZ');_d.scale.set(sx||1,sy||1,sz||1);_d.updateMatrix();im.setMatrixAt(i,_d.matrix);if(col)im.setColorAt(i,col);n[k]=i+1;};
- const person=(p,isStaff,look,o)=>{o=o||{};const x=p.x,y=p.y;const ins=x>=0&&y>=0&&x<N&&y<N;let gz=(ins?groundZ(x,y)*HSC:outerY(x,y))+(o.jump||0);const ks=o.scale||1;
+ const person=(p,isStaff,look,o)=>{o=o||{};{const pn=performance.now();if(p.celebUntil>pn)o=Object.assign({},o,{cheer:1,jump:Math.abs(Math.sin(pn/110))*0.05});else if(p.angryUntil>pn)o=Object.assign({},o,{angry:1});}const x=p.x,y=p.y;const ins=x>=0&&y>=0&&x<N&&y<N;let gz=(ins?groundZ(x,y)*HSC:outerY(x,y))+(o.jump||0);const ks=o.scale||1;
   // heading from motion or toward target
   if(p._lx!=null){const dx=x-p._lx,dy=y-p._ly;if(dx*dx+dy*dy>1e-6){const t=Math.atan2(dx,dy);let d=t-(p._hd||0);while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;p._hd=(p._hd||0)+d*0.25;}}p._lx=x;p._ly=y;
   const swing=!isStaff&&(p.state==='swing'||p.state==='address'||p.state==='range');if(swing&&S.holes[p.hole]){const tgt=p.state==='range'?null:(p.ball?S.holes[p.hole].cup:null);if(tgt){const t=Math.atan2(tgt.x-x,tgt.y-y)-Math.PI/2;let d=t-(p._hd||0);while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;p._hd+=d*0.2;}}
@@ -826,7 +829,7 @@ function v3PeopleUpdate(time){const n={leg:0,torso:0,arm:0,head:0,cap:0,club:0,b
   if(!inCart){for(const w of[-1,1]){const q=side(w*0.022);put('leg',q[0],hip,q[1],hd,walk*0.5*w,0,ks,ks,ks,C.pants);}}
   const sw=swing&&p.state!=='address'?(p.swingT||0):p.state==='address'?0.02:-1;let tw=0;if(sw>=0)tw=sw<0.55?-sw/0.55*1.2:-1.2+(sw-0.55)/0.45*2.4;
   put('torso',x,hip+0.075*ks,y,hd+tw*0.5,0,0,ks,ks,ks,C.shirt);
-  for(const w of[-1,1]){const q=side(w*0.058);let ax=walk*-0.45*w,az=w*0.12;if(sw>=0){ax=-0.6;az=0;}if(o.cheer){ax=0;az=w*2.8;}put('arm',q[0],hip+0.12*ks,q[1],hd+tw*0.5,ax,az,ks,ks,ks,C.shirt);}
+  for(const w of[-1,1]){const q=side(w*0.058);let ax=walk*-0.45*w,az=w*0.12;if(sw>=0){ax=-0.6;az=0;}if(o.cheer){ax=0;az=w*2.8;}else if(o.angry&&w>0){ax=-2.6+Math.sin(performance.now()/60)*0.3;az=0.3;}put('arm',q[0],hip+0.12*ks,q[1],hd+tw*0.5,ax,az,ks,ks,ks,C.shirt);}
   put('head',x,hip+0.2*ks,y,hd,0,0,ks,ks,ks,C.skin);if(C.hat!=='none')put('cap',x,hip+0.235*ks,y,hd,0,0,ks*(C.hat==='bucket'?1.25:1),ks*(C.hat==='bucket'?1.6:1),ks*(C.hat==='bucket'?1.25:1),C.cap);
   if(sw>=0){let a=sw<0.55?-0.4-sw/0.55*2.6:-3.0+(sw-0.55)/0.45*5.4;const q=side(0);put('club',q[0]+Math.sin(hd)*0.05,hip+0.1,q[1]+Math.cos(hd)*0.05,hd+Math.PI/2,0,a,1,1,1,null);}
   else if((!isStaff&&!inCart&&!look)||o.bag){const q=side(0);put('bag',q[0]-Math.sin(hd)*0.055,hip+0.08,q[1]-Math.cos(hd)*0.055,hd,0.25,0,1,1,1,o.bag?(o._bc||(o._bc=new THREE.Color(o.bag))):C.cap);}};
@@ -1667,7 +1670,7 @@ function packState(){const enc=a=>Array.from(a,v=>String.fromCharCode(48+v)).joi
  const o={v:2,seed:S.seed,type:enc(S.type),hgt:enc(S.hgt),own:enc(S.own),deco:enc(S.deco),grass:Array.from(S.grass,v=>String.fromCharCode(48+Math.round(clamp(v,0,1)*9))).join(''),
   objs:S.objs.filter(Boolean).map(o=>[o.k,o.x,o.y,o.v,o.sales,o.rev,o.lv||1]),holes:S.holes.map(h=>({tee:h.tee,cup:h.cup,plays:h.plays,strokesTot:h.strokesTot,best:h.best,hio:h.hio,pol:h.pol||0,sig:h.sig||'',pp:[h.polProps2,h.polProps3,h.polProps4,h.polProps5].map(v=>v?1:0).join('')})),
   staff:S.staff.map(s=>[s.kind||'keeper',s.pn||'',s.xp||0,s.lv||1]),litter:S.litter.slice(0,150).map(l=>[+l.x.toFixed(2),+l.y.toFixed(2),l.c])};
- for(const k of['money','loan','fee','time','rating','ratingHist','fin','mkt','weather','nextId','recentHappy','rounds','refused','thoughts','won','name','hio','goal','lastWeek','lastMonth','autoTurf','msgs','failShown','xp','level','effects','lastTourn','lastEvent','holesBuilt','style','lastWinner','tourns','tourStops','bestReview','ms','mastersRevealed','mastersInvite','mastersHosted','reviewerPending','vipPending','archAuto','archBudget','archSpent','archLog','archTouch','suggDone','suggN','rivals','mem','ach','policeCalls','planDone','ys','nameN','memGripe','hofPosted','hofT','owner','gold','emp','story','side'])o[k]=S[k];
+ for(const k of['money','loan','fee','time','rating','ratingHist','fin','mkt','weather','nextId','recentHappy','rounds','refused','thoughts','won','name','hio','goal','lastWeek','lastMonth','autoTurf','msgs','failShown','xp','level','effects','lastTourn','lastEvent','holesBuilt','style','lastWinner','tourns','tourStops','bestReview','ms','mastersRevealed','mastersInvite','mastersHosted','reviewerPending','vipPending','archAuto','archBudget','archSpent','archLog','archTouch','suggDone','suggN','rivals','mem','ach','policeCalls','planDone','ys','nameN','memGripe','hofPosted','hofT','owner','gold','emp','story','side','regs','flood','floodAsked'])o[k]=S[k];
  o.effects=(S.effects||[]).filter(e=>e.k!=='tourn');return o;}
 function unpackState(o){const dec=s=>typeof s==='string'?Array.from(s,c=>c.charCodeAt(0)-48):s;
  const tA=dec(o.type),M=Math.round(Math.sqrt(tA.length));let base=null;
@@ -3354,14 +3357,19 @@ function rallyStart(){const vh=S.holes.filter(h=>h.valid);if(vh.length<2){sideMs
 function rallyBuild(){if(V3.rally)V3.scene.remove(V3.rally);const r=S.side.rallyOn;if(!r)return;const G=new THREE.Group();r.pts.forEach((p,i)=>{if(i<r.i)return;const ring=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.06,8,24),new THREE.MeshStandardMaterial({color:i===r.i?0xffd54a:0xffffff,emissive:i===r.i?0xffb300:0x333333,emissiveIntensity:i===r.i?1:0.2}));ring.position.set(p[0],hAt(p[0],p[1])+0.6,p[1]);G.add(ring);ring.userData.i=i;});V3.rally=G;V3.scene.add(G);}
 function rallyStep(dt){const r=S.side&&S.side.rallyOn;if(!r)return;r.t+=dt;const p=r.pts[r.i];if(V3.rally)for(const g of V3.rally.children)g.rotation.y+=dt*1.5;
  if(Math.hypot(p[0]-CART.x,p[1]-CART.z)<0.9){r.i++;sfx('click');if(r.i>=r.pts.length){const tt=r.t.toFixed(1);const best=S.side.best.rally;const nb=!best||r.t<best;if(nb)S.side.best.rally=r.t;const win=r.t<=r.par;const c=win?Math.round(800+(r.par-r.t)*60):0;if(c){S.money+=c;S.fin.cur.events=(S.fin.cur.events||0)+c;}
-   sideMsg(`Finished in ${tt}s${nb?' · new record!':''}${win?` · beat par, +${money(c)}`:` · par ${r.par}s`}`,4500);if(win)celebrate(CART.x,CART.z,1);S.side.rallyOn=null;if(V3.rally)V3.scene.remove(V3.rally);}else rallyBuild();}
+   sideMsg(`Finished in ${tt}s${nb?' · new record!':''}${win?` · beat par, +${money(c)}`:` · par ${r.par}s`}`,4500);if(win){celebrate(CART.x,CART.z,1);S.side._rallyToday=1;}S.side.rallyOn=null;if(V3.rally)V3.scene.remove(V3.rally);}else rallyBuild();}
  const el=document.querySelector('#sidehud .sh-info');if(el)el.textContent=`🏁 Gate ${r.i+1}/${r.pts.length} · ${r.t.toFixed(1)}s (par ${r.par}s)`;}
 // ================= PLAY YOUR OWN HOLE =================
 const CLUBS=[{n:'Driver',d:17,lob:0.32,roll:0.22},{n:'Iron',d:11,lob:0.42,roll:0.12},{n:'Wedge',d:6,lob:0.7,roll:0.04},{n:'Putter',d:2.6,lob:0,roll:1}];
 const PLAY={};
 function playMenu(){const vh=S.holes.filter(h=>h.valid);if(!vh.length){toast('Build a hole first');return;}const sd=sideInit();
- modal('Play a hole',`<p>Grab your clubs and play your own course. Beat par for prize money; set course records for reputation. A hole-in-one is big news.</p><div class="pl-list">${vh.map(h=>{const i=S.holes.indexOf(h);const rec=sd.rec[h.id];return `<button class="btn" data-ph="${i}">Hole ${i+1} · par ${holePar(h)}${rec!=null?` · your best ${rec}`:''}</button>`;}).join('')}</div>`,[['Cancel',null]]);
- setTimeout(()=>{document.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.modal').forEach(m=>m.remove());playStart(+b.dataset.ph);});},50);}
+ const mh=vh.slice(0,9).length;modal('Play a hole',`<p>Grab your clubs and play your own course. Beat par for prize money; set course records for reputation. A hole-in-one is big news.</p><div class="mt-box"><b>🤝 ${mh}-hole match vs Victor Kane</b><small>Stroke play. Kane plays steady, a little over par. Winner takes the pot.</small><div class="row">${[5000,20000,50000].map(b=>`<button class="btn sm" data-mb="${b}" ${S.money<b?'disabled':''}>Bet ${money(b)}</button>`).join('')}</div></div><div class="pl-list">${vh.map(h=>{const i=S.holes.indexOf(h);const rec=sd.rec[h.id];return `<button class="btn" data-ph="${i}">Hole ${i+1} · par ${holePar(h)}${rec!=null?` · your best ${rec}`:''}</button>`;}).join('')}</div>`,[['Cancel',null]]);
+ setTimeout(()=>{document.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.modal').forEach(m=>m.remove());MATCH.on=0;playStart(+b.dataset.ph);});document.querySelectorAll('[data-mb]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.modal').forEach(m=>m.remove());matchStart(+b.dataset.mb);});},50);}
+const MATCH={on:0};
+function matchStart(bet){if(!spend(bet,'events'))return;const vh=S.holes.filter(h=>h.valid).slice(0,9);Object.assign(MATCH,{on:1,bet,holes:vh.map(h=>S.holes.indexOf(h)),i:0,me:[],kane:[]});sfx('honk');news(`Match on: you vs Victor Kane over ${vh.length} holes for ${money(bet*2)}.`,null);playStart(MATCH.holes[0]);setTimeout(()=>sideMsg(`Kane: "Hope you brought your wallet." Hole 1 of ${vh.length}.`,3500),400);}
+function kaneScore(par){const r=Math.random();return par+(r<0.08?-1:r<0.55?0:r<0.88?1:2);}
+function matchCard(){const H=MATCH.holes;const pars=H.map(i=>holePar(S.holes[i]));const tot=a=>a.reduce((x,y)=>x+y,0);return `<table class="mt-card"><tr><th>Hole</th>${H.map((h,k)=>`<th>${h+1}</th>`).join('')}<th>Tot</th></tr><tr><td>Par</td>${pars.map(p=>`<td>${p}</td>`).join('')}<td>${tot(pars)}</td></tr><tr><td>You</td>${H.map((h,k)=>`<td class="${MATCH.me[k]<pars[k]?'pos':MATCH.me[k]>pars[k]?'neg':''}">${MATCH.me[k]??''}</td>`).join('')}<td><b>${tot(MATCH.me)}</b></td></tr><tr><td>Kane</td>${H.map((h,k)=>`<td>${MATCH.kane[k]??''}</td>`).join('')}<td><b>${tot(MATCH.kane)}</b></td></tr></table>`;}
+
 function holePar(h){return h.par||parOf(dist(h.tee.x,h.tee.y,h.cup.x,h.cup.y));}
 function playStart(i){const h=S.holes[i];if(!h||!sideStart('play'))return;Object.assign(PLAY,{h,hi:i,x:h.tee.x+0.5,z:h.tee.y+0.5,strokes:0,state:'aim',aim:Math.atan2(-(h.cup.y-h.tee.y),h.cup.x-h.tee.x),club:0,pow:0,pdir:1,ball:null,trail:[],last:null,par:holePar(h)});
  if(!PLAY.G){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.SphereGeometry(0.035,12,10),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.3,emissive:0x222222}));g.add(b);PLAY.G=g;PLAY.ballM=b;
@@ -3406,11 +3414,17 @@ function playStep(dt){const P=PLAY,K=SIDE.keys;const h=P.h;const cx=h.cup.x+0.5,
 function playRest(){const P=PLAY;P.x=P.ball.x;P.z=P.ball.z;P.state='aim';const h=P.h;P.aim=Math.atan2(-(h.cup.y+0.5-P.z),h.cup.x+0.5-P.x);playPickClub();const t=tileAt(P.x,P.z);if(t===T.BUNKER)sideMsg('In the bunker. The wedge gets you out best.');if(P.strokes>=P.par+4){sideMsg('Pick up. Max score reached.');playFinish(P.par+4);}}
 function playPenalty(why){const P=PLAY;P.strokes++;P.x=P.last.x;P.z=P.last.z;P.state='aim';sideMsg(`${why}. +1 stroke penalty.`);sfx('err');if(P.strokes>=P.par+4)playFinish(P.par+4);}
 function playHoled(){const P=PLAY;sfx('cup');P.x=P.h.cup.x+0.5;P.z=P.h.cup.y+0.5;playFinish(P.strokes);}
-function playFinish(n){const P=PLAY;const sd=S.side;sd.plays++;const rel=n-P.par;const names={'-3':'Albatross!','-2':'Eagle!','-1':'Birdie!','0':'Par','1':'Bogey','2':'Double bogey'};const nm=n===1?'HOLE-IN-ONE!':names[rel]||`+${rel}`;
+function playFinish(n){const P=PLAY;const sd=S.side;sd.plays++;if(n-P.par<=0)sd._parToday=1;if(MATCH.on){return matchHole(n);}const rel=n-P.par;const names={'-3':'Albatross!','-2':'Eagle!','-1':'Birdie!','0':'Par','1':'Bogey','2':'Double bogey'};const nm=n===1?'HOLE-IN-ONE!':names[rel]||`+${rel}`;
  let c=0,rep=0;if(rel<=-1)c=rel===-1?1500:rel===-2?6000:15000;if(n===1){c=25000;rep=15;sd.hio++;addEffect('goodpress',4);news(`${S.owner?esc(S.owner.name):'The owner'} aced hole ${P.hi+1} of their own course! The clip is everywhere.`,{x:P.x,y:P.z});}
  const old=sd.rec[P.h.id];const isRec=old==null||n<old;if(isRec){sd.rec[P.h.id]=n;if(old!=null&&n<old)rep+=3;}if(c){S.money+=c;S.fin.cur.events=(S.fin.cur.events||0)+c;}if(rep)S.rating=Math.min(1000,S.rating+rep);addXP(20+Math.max(0,-rel)*40);
  if(rel<=-1||n===1)celebrate(P.x,P.z,1);else sfx(rel===0?'click':'err');P.state='done';
  setTimeout(()=>{modal(nm,`<p>Hole ${P.hi+1}: <b>${n}</b> on a par ${P.par}.</p>${isRec?'<p class="pos"><b>New personal record!</b></p>':''}${c?`<p>Prize money: <b class="pos">${money(c)}</b></p>`:''}${rep?`<p>+${rep} reputation</p>`:''}`,[['Play another',()=>{sideExit();setTimeout(playMenu,200);}],['Back to the course',()=>sideExit()]]);},700);}
+function matchHole(n){const P=PLAY;P.state='done';const k=MATCH.i;MATCH.me[k]=n;MATCH.kane[k]=kaneScore(P.par);const d=MATCH.me.reduce((a,b)=>a+b,0)-MATCH.kane.reduce((a,b)=>a+b,0);
+ if(n<P.par)celebrate(P.x,P.z,0);sideMsg(`You ${n} · Kane ${MATCH.kane[k]} · ${d<0?`you lead by ${-d}`:d>0?`Kane leads by ${d}`:'all square'}`,3500);MATCH.i++;
+ if(MATCH.i<MATCH.holes.length){setTimeout(()=>{playEnd();SIDE.on=null;playStart(MATCH.holes[MATCH.i]);},2600);return;}
+ const me=MATCH.me.reduce((a,b)=>a+b,0),kn=MATCH.kane.reduce((a,b)=>a+b,0);let title,body;if(me<kn){const w=MATCH.bet*2;S.money+=w;S.fin.cur.events+=w;S.rating=Math.min(1000,S.rating+8);addXP(400);title='You beat Victor Kane!';body=`<p>Kane: "...Double or nothing next time."</p><p>You win <b class="pos">${money(w)}</b> and +8 reputation.</p>`;celebrate(P.x,P.z,1);if(S.story)S.story.beatKane=(S.story.beatKane||0)+1;}
+ else if(me===kn){S.money+=MATCH.bet;title='All square';body='<p>A tie. Bets returned.</p>';}else{title='Kane wins';body=`<p>Kane: "Nice try. Buy yourself a lesson." You lost <b class="neg">${money(MATCH.bet)}</b>.</p>`;sfx('err');}
+ MATCH.on=0;setTimeout(()=>modal(title,matchCard()+body,[['Rematch',()=>{sideExit();setTimeout(playMenu,200);}],['Back to the course',()=>sideExit()]]),900);}
 // ---------- frame hook ----------
 {const _vf=v3Frame;v3Frame=function(time,dt){if(SIDE.on){const now=performance.now();const d=Math.min(0.1,SIDE.lt?(now-SIDE.lt)/1000:0.016);SIDE.lt=now;try{if(SIDE.on==='drive')driveStep(d);else if(SIDE.on==='play')playStep(d);}catch(e){console.error(e);sideExit();}}return _vf(time,dt);};}
 // ---------- toolbar buttons ----------
@@ -3521,6 +3535,107 @@ function v3SpecDeco(){const key=S.objs.filter(o=>o&&o.spec).map(o=>o.k+o.x+','+o
   g.traverse(m=>{if(m.isMesh)m.castShadow=true;});G.add(g);}}
 {const _vf=v3Frame;v3Frame=function(time,dt){try{v3SpecDeco();}catch(e){}return _vf(time,dt);};}
 
+// ================= LIFE: day & night, storms, fog and frost, golfer emotion, regulars, daily challenge =================
+// ---------- time of day: one day/night cycle per in-game week ----------
+function todPhase(){return ((S.time%WEEK)/WEEK+0.02)%1;}            // 0 = sunrise
+function todName(){const p=todPhase();return p<0.05?'dawn':p<0.62?'day':p<0.72?'dusk':p<0.92?'night':'dawn';}
+function isNight(){const p=todPhase();return p>=0.68&&p<0.95;}
+function lerpC(a,b,t){const A=new THREE.Color(a),B=new THREE.Color(b);return A.lerp(B,clamp(t,0,1));}
+const MOOD_KEYS={day:{sc:0xfff0d8,si:1,top:0x3d86d6,hor:0xcfe6f2,hs:0xcfe4ff,hg:0x5a6b3a,hi:1,exp:1.08},
+ dusk:{sc:0xff8f5a,si:0.75,top:0x4a4f9a,hor:0xffb07a,hs:0xffc8a0,hg:0x4a3f3a,hi:0.75,exp:1.12},
+ night:{sc:0xa8bcff,si:0.32,top:0x16244e,hor:0x3a4a7a,hs:0x7a8ac8,hg:0x2a3048,hi:0.85,exp:1.3},
+ dawn:{sc:0xffc8a0,si:0.8,top:0x6a86c4,hor:0xf2c8b0,hs:0xe0d0ec,hg:0x5a5a48,hi:0.95,exp:1.1}};
+{const _vm=v3Mood;v3Mood=function(){_vm();if(PHOTO||!S||!V3.sun)return;try{const p=todPhase();let a,b,t;
+ if(p<0.05){a='dawn';b='day';t=p/0.05;}else if(p<0.56){a='day';b='day';t=0;}else if(p<0.66){a='day';b='dusk';t=(p-0.56)/0.1;}else if(p<0.74){a='dusk';b='night';t=(p-0.66)/0.08;}else if(p<0.9){a='night';b='night';t=0;}else{a='night';b='dawn';t=(p-0.9)/0.1;}
+ const A=MOOD_KEYS[a],B=MOOD_KEYS[b];const k=(x)=>A[x]+(B[x]-A[x])*t;
+ V3.sun.color.multiply(lerpC(A.sc,B.sc,t));V3.sun.intensity*=k('si');V3.hemi.color.multiply(lerpC(A.hs,B.hs,t));V3.hemi.groundColor.lerp(lerpC(A.hg,B.hg,t),0.7);V3.hemi.intensity*=k('hi');
+ SKY.top.lerp(lerpC(A.top,B.top,t),a==='day'&&b==='day'?0:0.85);SKY.hor.lerp(lerpC(A.hor,B.hor,t),a==='day'&&b==='day'?0:0.85);V3.scene.fog.color.copy(SKY.hor);V3.R.toneMappingExposure=Math.max(V3.R.toneMappingExposure,k('exp'));
+ // sun arcs across the sky through the day, sinks at dusk
+ const arc=clamp(p/0.68,0,1)*Math.PI;const el=p<0.68?Math.max(0.12,Math.sin(arc)):0.35;V3.sunDir.set(-Math.cos(arc)*0.9,el,0.35).normalize();if(p>=0.68&&p<0.92)V3.sunDir.set(0.4,0.6,-0.5).normalize();
+ V3.sky.material.uniforms.sdir.value.copy(V3.sunDir);
+ const nt=a==='night'&&b==='night'?1:a==='dusk'&&b==='night'?t:a==='night'&&b==='dawn'?1-t:a==='day'&&b==='dusk'?t*0.4:a==='dusk'?0.4:0;NITE.value=Math.max(NITE.value,nt);if(V3.lampMat)V3.lampMat.emissiveIntensity=0.4+NITE.value*2.5;
+ // morning fog and frost
+ const morn=(p>0.9||p<0.12);if(morn&&(S.weather==='cloud'||season()==='fall'||effect('frost'))){V3.scene.fog.near*=0.45;V3.scene.fog.far*=0.55;V3.scene.fog.color.lerp(new THREE.Color(0xdfe6ea),0.5);}
+ if(effect('frost')&&morn){V3.hemi.groundColor.lerp(new THREE.Color(0xdde8f5),0.6);V3.sun.color.lerp(new THREE.Color(0xcfe0ff),0.4);}
+ // storm flashes
+ if(S.stormy&&S.weather==='rain'){const n=performance.now();if(!LIFE.flash&&Math.random()<0.004){LIFE.flash=n;sfx('thunder');}if(LIFE.flash){const f=(n-LIFE.flash)/1000;if(f>0.5)LIFE.flash=0;else{const s=f<0.08||(f>0.18&&f<0.24)?1:0;V3.hemi.intensity+=s*3;V3.sun.intensity+=s*2;}}}
+ if(LIFE.floodG)LIFE.floodG.visible=NITE.value>0.3;if(LIFE.floodMat)LIFE.floodMat.emissiveIntensity=0.3+NITE.value*3;}catch(e){}};}
+const LIFE={flash:0};
+// night play: almost nobody tees off in the dark unless you have floodlights
+{const _ar=arrivalRate;arrivalRate=function(){const a=_ar();if(!S)return a;const p=todPhase();const night=p>=0.7&&p<0.93;if(!night)return a*(S.stormy&&S.weather==='rain'?0.3:1);return a*(S.flood?0.75:0.06);};}
+{const _wt=weekTick;weekTick=function(){_wt();try{S.stormy=S.weather==='rain'&&R()<0.35;if(S.stormy)news('Storm warning: lightning on the course. Most golfers are staying home.',null);
+  if(!S.flood&&!S.floodAsked&&S.level>=8&&courseHoles()>=6){S.floodAsked=1;const c=Math.round(25000*(typeof infl==='function'?infl():1)/1000)*1000;
+   modal('Night golf?',`<p>Golfers stop arriving after dark. Floodlights would keep the course open at night, with twilight rounds, glowing fairways and a late-night crowd.</p>`,[[`Install floodlights · ${money(c)}`,()=>{if(spend(c,'build')){S.flood=1;LIFE.floodKey='';news('Floodlights installed. The course is open after dark.',null);celebrate(N/2,N/2,1);}}],['Not now',()=>{setTimeout(()=>{S.floodAsked=0;},1);}]]);}}catch(e){}};}
+// floodlight poles along the holes
+function v3FloodUpdate(){const key=S.flood?S.holes.filter(h=>h.valid).map(h=>h.tee.x+','+h.cup.x).join('|'):'';if(LIFE.floodKey===key)return;LIFE.floodKey=key;if(LIFE.floodG)V3.scene.remove(LIFE.floodG);LIFE.floodG=null;if(!S.flood)return;
+ const G=new THREE.Group();const pole=mat(0x30343a,{metalness:0.6,roughness:0.4});LIFE.floodMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff4d6,emissiveIntensity:2});
+ for(const h of S.holes){if(!h.valid)continue;for(const u of[0.15,0.55,0.95]){const x=h.tee.x+(h.cup.x-h.tee.x)*u,z=h.tee.y+(h.cup.y-h.tee.y)*u;const dx=h.cup.y-h.tee.y,dz=-(h.cup.x-h.tee.x),l=Math.hypot(dx,dz)||1;const px=clamp(x+dx/l*3,0.5,N-0.5),pz=clamp(z+dz/l*3,0.5,N-0.5);
+  const g=new THREE.Group();g.add(box(0.06,2.4,0.06,pole,0,1.2,0));g.add(box(0.5,0.18,0.08,pole,0,2.4,0));g.add(box(0.46,0.14,0.02,LIFE.floodMat,0,2.4,0.05));g.position.set(px,groundZ(px,pz)*HSC,pz);g.lookAt(x,groundZ(px,pz)*HSC,z);G.add(g);}}
+ LIFE.floodG=G;V3.scene.add(G);}
+// ---------- golfer emotions: celebrations and club throws ----------
+const THROWS=[];
+{const _ho=holeOut;holeOut=function(g,pick){const k=g.hole,h=S.holes[k];const r=_ho(g,pick);try{if(h&&g.card&&g.card[k]!=null&&!pick){const rel=g.card[k]-h.par;const n=performance.now();if(rel<=-1){g.celebUntil=n+(rel<=-2?3500:2200);if(rel<=-2)sfx('cheer');}else if(rel>=2&&g.skill<0.75&&R()<0.5){g.angryUntil=n+1400;THROWS.push({x:g.x,y:g.y,t:0,h:R()*6.28});think(g,['"Stupid game!"','"That\'s it, I\'m taking up tennis."','"Who designed this hole?!"'][(R()*3)|0]);}}}catch(e){}return r;};}
+function v3ThrowsUpdate(dt){if(!LIFE.throwM){LIFE.throwM=new THREE.InstancedMesh(new THREE.BoxGeometry(0.02,0.34,0.02),mat(0xa8a8a8,{metalness:0.8,roughness:0.3}),12);LIFE.throwM.count=0;LIFE.throwM.castShadow=true;LIFE.throwM.frustumCulled=false;V3.scene.add(LIFE.throwM);}
+ const d=new THREE.Object3D();let n=0;for(let i=THROWS.length-1;i>=0;i--){const t=THROWS[i];t.t+=dt;if(t.t>1.3){THROWS.splice(i,1);continue;}const u=Math.min(1,t.t/0.9);const x=t.x+Math.cos(t.h)*u*1.6,z=t.y+Math.sin(t.h)*u*1.6;const y=groundZ(clamp(x,0,N-0.01),clamp(z,0,N-0.01))*HSC+0.2+Math.sin(u*Math.PI)*0.9;
+  d.position.set(x,y,z);d.rotation.set(t.t*14,t.h,t.t*9);d.updateMatrix();if(n<12)LIFE.throwM.setMatrixAt(n++,d.matrix);}LIFE.throwM.count=n;LIFE.throwM.instanceMatrix.needsUpdate=true;}
+{const _vf=v3Frame;v3Frame=function(time,dt){try{v3FloodUpdate();v3ThrowsUpdate(Math.min(0.1,dt||0.016));}catch(e){}return _vf(time,dt);};}
+// ---------- regulars: named members with personalities ----------
+const TRAITS={grumpy:['Grumpy','Notices every divot and every bin.'],social:['Social','Brings friends. Lots of friends.'],spender:['Big spender','Never met a pro-shop polo they didn\'t buy.'],slow:['Slow player','Reads every putt from four angles.'],gossip:['Gossip','What they say gets around town.'],pro:['Ex-pro','Judges the course like a tour pro.']};
+const LASTN=['Whitaker','Okafor','Lindqvist','Moreau','Nakamura','Fitzgerald','Alvarez','Kowalski','Brennan','Desai','Hollis','Vance','Ferreira','Calloway','Abernathy','Sato','McAllister','Duchamp'];
+function regsInit(){if(S.regs)return S.regs;S.regs=[];for(let i=0;i<8;i++)S.regs.push(newReg());return S.regs;}
+function newReg(){const tk=Object.keys(TRAITS);const pick=a=>a[(R()*a.length)|0];const L={};for(const k of['shirt','pants','cap','skin'])if(LOOKS[k])L[k]=pick(LOOKS[k]);return {id:'r'+Math.random().toString(36).slice(2,8),name:pick(FIRST)+' '+pick(LASTN),trait:pick(tk),mood:0.65+R()*0.15,yrs:0,since:dateInfo().yr,visits:0,spend:0,st:'active',q:'',look:{shirt:L.shirt||'#ffffff',pants:L.pants||'#2c3e50',cap:L.cap||'#ffffff',skin:L.skin||'#e0ac69'}};}
+{const _sg=spawnGolfer;spawnGolfer=function(grp,gi){const g=_sg(grp,gi);try{if(g&&S.regs&&R()<0.3){const on=new Set(S.golfers.map(x=>x.reg));const r=S.regs.filter(r=>r.st==='active'&&!on.has(r.id));if(r.length){const m=r[(R()*r.length)|0];g.reg=m.id;g.name=m.name;g._c3=null;g.lookReg=m.look;if(m.trait==='slow')g.slowPlayer=1;if(m.trait==='spender')g.cash=(g.cash||0)*1.8+60;m.visits++;}}}catch(e){}return g;};}
+{const _lv=leave;leave=function(g){try{if(g&&g.reg&&S.regs){const m=S.regs.find(r=>r.id===g.reg);if(m){m.mood=m.mood*0.7+g.happy*0.3;m.spend+=Math.max(0,g.spent||0);}}}catch(e){}return _lv(g);};}
+// regulars wear their own clothes
+{const _lc=lookCol;lookCol=function(p){if(p&&p.lookReg){return lookFrom(p,p.lookReg);}return _lc(p);};}
+{const _gs=golferSpeed;golferSpeed=function(g){return _gs(g)*(g.slowPlayer?0.82:1);};}
+function regsMonth(){if(!S.regs){if(S.rating>=150&&courseHoles()>=3)regsInit();else return;}const w=typeof avgWear==='function'?avgWear():0;const lit=S.litter.length;const top=S.rivals&&S.rivals.length?Math.max(...S.rivals.map(v=>v.r)):0;
+ for(const m of S.regs){if(m.st!=='active')continue;m.yrs=dateInfo().yr-m.since;let d=(S.rating-450)/4000;
+  if(m.trait==='grumpy'){d-=w*0.25+lit*0.004;if(w>0.25)m.q='"Fairways look like a cattle field."';else if(lit>12)m.q='"Can\'t anyone find a bin?"';else m.q='"Fine. It\'s fine. Don\'t get used to it."';}
+  if(m.trait==='pro'){d+=(S.rating-600)/6000;m.q=S.rating>700?'"This would hold up on tour."':'"Greens are too slow for real golf."';}
+  if(m.trait==='social'){m.q='"Told my whole book club about this place."';if(m.mood>0.7&&R()<0.35){if(S.mem&&S.mem.open)S.mem.n=(S.mem.n||0)+1;if(S.regs.filter(r=>r.st==='active').length<16){const nr=newReg();S.regs.push(nr);news(`${m.name} brought a friend: ${nr.name} is a new regular.`,null);}}}
+  if(m.trait==='spender'){m.q=m.mood>0.6?'"Put it on my tab. All of it."':'"Your shop is overpriced."';}
+  if(m.trait==='slow'){m.q='"What\'s the rush?"';}
+  if(m.trait==='gossip'){m.q=m.mood>0.7?'"I tell everyone this is the best club in town."':m.mood<0.45?'"Don\'t believe the hype about this place."':'"Did you hear about the raccoon?"';if(m.mood>0.75)S.rating=Math.min(1000,S.rating+2);if(m.mood<0.45)S.rating=Math.max(0,S.rating-3);}
+  if(top>S.rating+40)d-=0.02;m.mood=clamp(m.mood+d,0,1);
+  if(m.mood<0.28){m.st='left';news(`${m.name} quit and joined a rival club. Parting words: ${m.q||'"Goodbye."'}`,null);if(S.mem&&S.mem.n>0)S.mem.n--;}
+  else if(m.yrs>=12&&R()<0.06){m.st='retired';news(`${m.name} is retiring after ${m.yrs} years as a regular. They left a bench dedication on the first tee.`,null);addXP(100);}}
+ const act=S.regs.filter(r=>r.st==='active').length;if(act<6&&S.rating>=250&&R()<0.5){const nr=newReg();S.regs.push(nr);news(`${nr.name} became a regular.`,null);}
+ if(S.regs.length>40)S.regs=S.regs.filter(r=>r.st==='active').concat(S.regs.filter(r=>r.st!=='active').slice(-10));}
+{const _em=extraMonth;extraMonth=function(){_em();try{regsMonth();dailyTrack();}catch(e){console.error(e)}};}
+// regulars section in the Stories window
+{const _ws=winStories;winStories=function(){_ws();const W=WINS.story;if(!W)return;const up=W.update;W.update=()=>{up();if(!S.regs)return;const act=S.regs.filter(r=>r.st==='active');let el=W.body.querySelector('.regs');if(!el){el=document.createElement('div');el.className='regs';W.body.appendChild(el);}
+  const h=`<div class="hdr">Your regulars (${act.length})</div>`+act.sort((a,b)=>b.visits-a.visits).map(m=>`<div class="rg"><span class="rg-dot" style="background:${m.look.shirt}"></span><div><b>${esc(m.name)}</b> <span class="chip">${TRAITS[m.trait][0]}</span><div class="st-bar"><i style="width:${Math.round(m.mood*100)}%;background:${m.mood<0.4?'#e74c3c':m.mood<0.6?'#f2c94c':'#6fcf97'}"></i></div><small>${m.q?esc(m.q):esc(TRAITS[m.trait][1])} · ${m.visits} visits${m.yrs?` · ${m.yrs} yrs`:''}</small></div></div>`).join('')
+   +(S.regs.some(r=>r.st!=='active')?`<small class="note">Former: ${S.regs.filter(r=>r.st!=='active').slice(-6).map(r=>esc(r.name)+(r.st==='retired'?' (retired)':' (left)')).join(', ')}</small>`:'');if(el._h!==h){el._h=h;el.innerHTML=h;}};W.update();};}
+// name tags over regulars when you zoom in
+{const _ov=v3Overlay;v3Overlay=function(time){_ov(time);try{if(view.zoom<2.4||SIDE.on)return;ctx.font='bold 5px Verdana, sans-serif';ctx.textAlign='center';for(const g of S.golfers){if(!g.reg)continue;const q=P(g.x,g.y,groundZ(g.x,g.y)+2.4);if(q[0]<-50)continue;const t=g.name;const w=ctx.measureText(t).width+5;ctx.fillStyle='rgba(255,255,255,.82)';ctx.fillRect(q[0]-w/2,q[1]-6,w,7.5);ctx.fillStyle='#1d3d26';ctx.fillText(t,q[0],q[1]);}}catch(e){}};}
+// ---------- daily challenge with streaks (real calendar days, kept across saves) ----------
+const DAILY=[
+ {id:'par',t:'Play a hole at par or better',v:()=>S.side&&S.side._parToday||0,n:1},
+ {id:'balls',t:'Find 2 vintage balls in your cart',v:d=>(S.side?S.side.found.length:0)-(d.base||0),n:2,base:()=>S.side?S.side.found.length:0},
+ {id:'earn',t:'Grow your cash by $10,000',v:d=>Math.max(0,Math.round(S.money-(d.base||0))),n:10000,base:()=>S.money,fmt:1},
+ {id:'crowd',t:'Have 14 golfers on the course at once',v:()=>S.golfers.filter(g=>!g.pro).length,n:14,peak:1},
+ {id:'rally',t:'Beat par in the cart rally',v:()=>S.side&&S.side._rallyToday||0,n:1},
+ {id:'rep',t:'Raise your reputation by 15',v:d=>Math.max(0,Math.round(S.rating-(d.base||0))),n:15,base:()=>S.rating},
+ {id:'story',t:'Advance any story chapter',v:d=>(S.story?S.story.log.length:0)-(d.base||0),n:1,base:()=>S.story?S.story.log.length:0}];
+function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function dailyLoad(){let d;try{d=JSON.parse(localStorage.getItem('ft_daily')||'null');}catch(e){}d=d||{streak:0,last:null,day:null};const t=today();
+ if(d.day!==t){const y=new Date(Date.now()-864e5);const yd=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();if(d.last!==yd&&d.last!==t)d.streak=0;let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))|0;d.day=t;d.id=DAILY[Math.abs(h)%DAILY.length].id;d.done=0;d.peak=0;d.base=null;}return d;}
+function dailySave(d){try{localStorage.setItem('ft_daily',JSON.stringify(d));}catch(e){}}
+function dailyCh(d){return DAILY.find(x=>x.id===d.id)||DAILY[0];}
+function dailyProg(d){const c=dailyCh(d);if(d.base==null&&c.base){d.base=c.base();dailySave(d);}let v=c.v(d);if(c.peak){d.peak=Math.max(d.peak||0,v);v=d.peak;}return Math.max(0,v);}
+function dailyReward(d){return Math.round((2500+courseHoles()*400)*(1+Math.min(10,d.streak)*0.25)/100)*100;}
+function dailyTrack(){const d=dailyLoad();if(d.done)return;const c=dailyCh(d);if(dailyProg(d)>=c.n){d.done=1;d.streak++;d.last=d.day;const r=dailyReward({streak:d.streak-1});S.money+=r;S.fin.cur.events=(S.fin.cur.events||0)+r;addXP(150);dailySave(d);celebrate(N/2,N/2,1);
+  modal('Daily challenge complete!',`<div class="gt w"><div class="gtk">DAY ${d.streak} STREAK</div><div class="gtt">${esc(c.t)}</div><ul><li>+${money(r)}</li><li>+150 XP</li></ul><p>Come back tomorrow: every day in a row adds 25% to the prize (up to 3.5×).</p></div>`,[['Brilliant',null]]);const el=document.querySelector('.modal:last-of-type');if(el)el.classList.add('gold-m');}
+ else dailySave(d);dailyBadge(d);}
+function dailyBadge(d){const b=document.getElementById('tb_daily');if(b)b.classList.toggle('dot',!d.done);}
+function winDaily(){const d=dailyLoad();const c=dailyCh(d);const v=Math.min(dailyProg(d),c.n);dailySave(d);const fmt=x=>c.fmt?money(x):x;
+ modal('Daily challenge',`<div class="gt w"><div class="gtk">${d.done?'DONE TODAY':'TODAY'}</div><div class="gtt">${esc(c.t)}</div><div class="st-bar" style="height:12px"><i style="width:${v/c.n*100}%"></i></div><p style="text-align:center">${fmt(v)} / ${fmt(c.n)}</p>
+  <p>Streak: <b>${d.streak} day${d.streak===1?'':'s'}</b>. ${d.done?'New challenge tomorrow.':`Reward: <b>${money(dailyReward(d))}</b> + 150 XP.`}</p></div>`,[['Let\'s go',null]]);}
+setInterval(()=>{try{if(S&&S.time>0&&!document.querySelector('.modal'))dailyTrack();}catch(e){}},5000);
+setTimeout(()=>{try{const d=dailyLoad();dailyBadge(d);}catch(e){}},2500);
+const ICDAILY='<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="#fff6d6" stroke="#3a2810" stroke-width="1.3"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#e74c3c" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="#e74c3c"/></svg>';
+
 // ================= SOUND =================
 let AC=null,muted=false,noiseBuf=null;const lastSfx={};
 function audioInit(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const n=AC.sampleRate;noiseBuf=AC.createBuffer(1,n,n);const d=noiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;}catch(e){AC=null;}}
@@ -3585,7 +3700,7 @@ function buildToolbar(){const tb=$('#top');const B=[
  ['zin',IC.zin,'Zoom in',()=>zoomBy(1)],['zout',IC.zout,'Zoom out',()=>zoomBy(-1)],['opts',IC.disk,'Game options',winOptions],null,
  ['land',IC.land,'Landscape',()=>{if(!unlocked('tool:land'))return lockMsg('tool:land');winLand();}],['turf',IC.turf,'Turf and water',winTurf],['holes',IC.flag,'Holes',winHoles],['scen',IC.tree,'Scenery',winScenery],
  ['bld',IC.house,'Buildings',winBuildings],['demo',IC.dozer,'Demolish',()=>setTool(tool&&tool.k==='demolish'?null:{k:'demolish'})],null,
- ['staff',IC.staff,'Staff',winStaff],['fin',IC.money,'Finances',winFinance],['golf',IC.people,'Golfers',winGolfers],['course',IC.star,'Course rating and goal',winCourse],['ideas',IC.bulb,'Ideas from your crew',winIdeas],['map',IC.map,'Map',winMap],['photo',ICAM,'Photo mode',photoMode],['you',ICYOU,'You: the owner',winYou],['emp',ICEMP,'Empire',winEmpire],['story',ICSTORY,'Stories',winStories],['drive',ICDRV,'Drive your cart',driveStart],['playh',ICPLAY,'Play a hole',playMenu]];
+ ['staff',IC.staff,'Staff',winStaff],['fin',IC.money,'Finances',winFinance],['golf',IC.people,'Golfers',winGolfers],['course',IC.star,'Course rating and goal',winCourse],['ideas',IC.bulb,'Ideas from your crew',winIdeas],['map',IC.map,'Map',winMap],['photo',ICAM,'Photo mode',photoMode],['you',ICYOU,'You: the owner',winYou],['emp',ICEMP,'Empire',winEmpire],['story',ICSTORY,'Stories',winStories],['drive',ICDRV,'Drive your cart',driveStart],['playh',ICPLAY,'Play a hole',playMenu],['daily',ICDAILY,'Daily challenge',winDaily]];
  for(const b of B){if(!b){const s=document.createElement('div');s.className='sep';tb.appendChild(s);continue;}
   const el=document.createElement('button');el.className='tb';el.id='tb_'+b[0];el.title=b[2];el.setAttribute('aria-label',b[2]);el.innerHTML=b[1];el.onclick=()=>{audioInit();if(AC&&AC.state==='suspended')AC.resume();sfx('click');b[3]();updateTB();};tb.appendChild(el);}
  $('#hLvl').onclick=()=>winCourse();$('#evbar').onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;sfx('click');const k=b.dataset.e;if(k==='tourn'){winTourn();const L=tourLeader();if(L)watchGolfer(L[0]);}else if(k.startsWith('xy:')){const[a,b]=k.slice(3).split(',').map(Number);locate(a,b);follow=false;}else if(k.startsWith('g:')){const g=golferById(+k.slice(2));if(g){openGolfer(g);watchGolfer(g);}}else if(k==='f')winFinance();else winCourse();};$('#hRate').onclick=()=>winCourse();$('#ticker').onclick=()=>{const m=$('#ticker')._m;if(m&&m.loc)locate(m.loc.x,m.loc.y);};

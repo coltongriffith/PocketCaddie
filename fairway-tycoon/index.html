@@ -153,8 +153,12 @@ body.sidemode #top,body.sidemode #bot,body.sidemode #rot,body.sidemode #evbar,bo
 .tv-track{position:relative;width:260px;height:22px;background:linear-gradient(90deg,#1b1b1b,#333);border:2px solid #fff;border-radius:11px;overflow:hidden}
 .tv-sweet{position:absolute;left:12%;width:6%;top:0;bottom:0;background:#6fcf97aa}.tv-zero{position:absolute;left:15%;top:0;bottom:0;width:2px;background:#fff}.tv-pow{position:absolute;left:15%;top:3px;bottom:3px;background:linear-gradient(90deg,#f2c94c,#f2994a,#e74c3c);border-radius:6px}
 .tv-needle{position:absolute;top:-2px;bottom:-2px;width:4px;background:#fff;box-shadow:0 0 8px #fff;left:15%}
+.tv-shape button{background:#1d5e3a;border:1px solid #c9a24a;color:#fff;font:inherit;font-size:13px;padding:3px 8px;border-radius:4px;cursor:pointer;min-width:74px}.tv-shape small{font-size:10px;opacity:.7}
+#sidehud .tv-com{position:absolute;left:14px;bottom:118px;max-width:min(420px,70vw);background:rgba(255,255,255,.95);color:#0c2a1a;font:600 14px/1.35 Arial,sans-serif;padding:7px 12px;border-left:5px solid #c9a24a;box-shadow:0 4px 12px rgba(0,0,0,.35);opacity:0;transform:translateX(-12px);transition:.35s;pointer-events:none}
+#sidehud .tv-com.on{opacity:1;transform:none}#sidehud .tv-com b{font:900 italic 11px 'Arial Narrow',Arial,sans-serif;color:#d62828;margin-right:6px;letter-spacing:.06em}
+body.sidemode #gl,body.sidemode #cv{touch-action:none}
 .tv-go{min-width:120px;font-weight:900;letter-spacing:.08em}
-@media(max-width:700px){#sidehud .tv-map{width:96px;height:134px}.tv-h{font-size:12px}.tv-bot{bottom:96px;transform:translateX(-50%) scale(.85)}.tv-track{width:180px}#sidehud .tv-meter{bottom:170px}.tv-r1{font-size:20px}.tv-r1.big{font-size:32px}}
+@media(max-width:700px){#sidehud .tv-com{bottom:190px;font-size:12px}#sidehud .tv-map{width:96px;height:134px}.tv-h{font-size:12px}.tv-bot{bottom:96px;transform:translateX(-50%) scale(.85)}.tv-track{width:180px}#sidehud .tv-meter{bottom:170px}.tv-r1{font-size:20px}.tv-r1.big{font-size:32px}}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="top"></div>
@@ -3517,7 +3521,7 @@ function tourTufts(){const P=PLAY;if(TP.tufts){TP.root.remove(TP.tufts);}const b
  im.count=k;im.receiveShadow=true;TP.tufts=im;TP.root.add(im);TP.tuftAt=[P.x,P.z];}
 function slopeAt(x,z){const e=0.25;return [(hAt(x+e,z)-hAt(x-e,z))/(2*e),(hAt(x,z+e)-hAt(x,z-e))/(2*e)];}
 function tourGreenDots(){const h=PLAY.h;const [cx,cz]=cupXZ();const pts=[];for(let x=cx-5;x<=cx+5;x+=0.32)for(let z=cz-5;z<=cz+5;z+=0.32){if(tileAt(x,z)===T.GREEN)pts.push([x,z]);}
- const im=new THREE.InstancedMesh(new THREE.SphereGeometry(0.016,6,4),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85}),Math.max(1,pts.length));im.count=pts.length;im.frustumCulled=false;TP.gd=pts.map(p=>{const s=slopeAt(p[0],p[1]);return {x:p[0],z:p[1],sx:-s[0],sz:-s[1],m:Math.hypot(s[0],s[1])};});
+ const im=new THREE.InstancedMesh(new THREE.SphereGeometry(0.011,6,4),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.6}),Math.max(1,pts.length));im.count=pts.length;im.frustumCulled=false;TP.gd=pts.map(p=>{const s=slopeAt(p[0],p[1]);return {x:p[0],z:p[1],sx:-s[0],sz:-s[1],m:Math.hypot(s[0],s[1])};});
  const c=new THREE.Color();TP.gd.forEach((g,i)=>{const t=clamp(g.m*6,0,1);c.setRGB(0.3+t*0.7,0.6+0.4*(1-t),1-t);im.setColorAt(i,c);});TP.gdots=im;TP.root.add(im);}
 // ---------- swing: 3-click ----------
 playSwingKey=function(){const P=PLAY;if(P.state==='intro'){P.introT=99;return;}if(P.state==='aim'){P.state='back';P.meter=0;P.mdir=1;sfx('click');}else if(P.state==='back'){P.power=P.meter;P.mdir=-1;P.state='down';if(BAG[P.club].putt){P.acc=(R()-0.5)*0.15;tourHit();}}else if(P.state==='down'){P.acc=clamp(P.meter/0.11,-1.6,1.6);tourHit();}};
@@ -3527,6 +3531,7 @@ function tourHit(){const P=PLAY;const c=BAG[P.club];const lie=tlie(P.x,P.z);cons
  if(c.putt){const fr=t===T.GREEN?1.6:2.6;const D=Math.max(0.1,P.power*9);const v=Math.sqrt(2*fr*D);const dir=P.aim+acc*0.04;P.ball={x:P.x,z:P.z,y:hAt(P.x,P.z),vx:Math.cos(dir)*v,vz:-Math.sin(dir)*v,air:false,roll:true,c,side:0,putt:1};sfx('putt');return;}
  const lk=t===T.BUNKER&&c.s.indexOf('W')>=0&&c.s!=='3W'?0.88:lie.k;const D=c.y/YD*over*lk;const dir=P.aim+acc*0.05;const T0=0.9+c.lob*1.5;const vy=(c.lob*D*0.42+0.3)/T0*2;
  P.ball={x:P.x,z:P.z,y:hAt(P.x,P.z)+0.03,vx:Math.cos(dir)*D/T0,vz:-Math.sin(dir)*D/T0,vy,g:vy*2/T0,air:true,roll:false,c,side:acc*(miss?1.6:0.9)*D/T0*0.55,t:0};
+ tourShape(P.ball,c,D,T0);P.ball.spin=c.lob>=0.5?(0.9+c.lob*0.8)*Math.min(1,P.power)*lk:0;
  sfx('hit');if(P.power>0.9&&!miss&&P.club<2)setTimeout(()=>sfx('cheer'),500);if(miss)setTimeout(()=>sideMsg(acc<0?'Hooked it!':'Sliced it!',1600),200);
  tourPredict();}
 // predict the landing point for the TV landing camera
@@ -3545,7 +3550,7 @@ playStep=function(dt){const P=PLAY,K=SIDE.keys;const [cx,cz]=cupXZ();const c=BAG
  const B=P.ball;
  if(P.state==='fly'&&B){for(let s=0;s<4;s++){const d=dt/4;
    if(B.air){if(tourFly(B,d)){const t=tileAt(B.x,B.z);P.carry=Math.hypot(B.x-P.start.x,B.z-P.start.z);const r=t===T.GREEN?0.42:t===T.FAIRWAY||t===T.TEE?0.36:t===T.BUNKER||t===T.WATER?0:t===T.ROUGH?0.14:0.07;
-     B.vx*=r*(1+B.c.roll);B.vz*=r*(1+B.c.roll);B.roll=true;if(t===T.BUNKER)sfx('dig');if(t===T.WATER)sfx('splash');}}
+     let f=r*(1+B.c.roll)*(B.rollK||1);if(B.spin&&(t===T.GREEN||t===T.FAIRWAY)){f-=B.spin*(t===T.GREEN?0.45:0.22);if(f<0)B.backspun=1;}B.vx*=f;B.vz*=f;B.roll=true;if(t===T.BUNKER)sfx('dig');if(t===T.WATER)sfx('splash');}}
    else if(B.roll){B.x+=B.vx*d;B.z+=B.vz*d;B.y=hAt(B.x,B.z);const t=tileAt(B.x,B.z);const f=t===T.GREEN?1.6:t===T.FAIRWAY||t===T.TEE?2.8:t===T.BUNKER?14:t===T.WATER?30:t===T.PATH?1.2:6;const sp=Math.hypot(B.vx,B.vz);const ns=Math.max(0,sp-f*d);if(sp>0){B.vx*=ns/sp;B.vz*=ns/sp;}
     if(t===T.GREEN){const s2=slopeAt(B.x,B.z);B.vx-=s2[0]*d*6;B.vz-=s2[1]*d*6;}
     const dc=Math.hypot(B.x-cx,B.z-cz);if(dc<0.07&&ns<2.2){tourHoled();return;}if(dc<0.11&&ns<1.2){tourHoled();return;}
@@ -3584,7 +3589,7 @@ function tourOcclude(){const now=performance.now();if(TP.occT&&now-TP.occT<250)r
  const from=new THREE.Vector3(PLAY.x,hAt(PLAY.x,PLAY.z)+0.25,PLAY.z),to=new THREE.Vector3(C.px,C.py,C.pz);const d=to.clone().sub(from);const L=d.length();const r=new THREE.Raycaster(from,d.normalize(),0,L+0.4);
  const list=[];V3.scene.traverse(o=>{if(o.isInstancedMesh&&o!==TP.tufts&&o!==TP.gdots&&o!==TP.puttDots&&o.visible)list.push(o);});const zero=new THREE.Matrix4().makeScale(0,0,0);const seen=new Set();
  for(const off of[0,-0.12,-0.22,0.15]){r.ray.origin.copy(from).add(new THREE.Vector3(0,off,0));for(const h of r.intersectObjects(list,false)){const k=h.object.uuid+':'+h.instanceId;if(h.instanceId==null||seen.has(k))continue;seen.add(k);const m=new THREE.Matrix4();h.object.getMatrixAt(h.instanceId,m);TP.hid.push([h.object,h.instanceId,m]);h.object.setMatrixAt(h.instanceId,zero);h.object.instanceMatrix.needsUpdate=true;}}}
-{const _m=modal;modal=function(t,h,b,who){if(SIDE.on){MQ.push([t,h,b,who]);return null;}return _m(t,h,b,who);};}
+{const _m=modal;modal=function(t,h,b,who){if(SIDE.on&&!(SIDE.on==='play'&&PLAY.state==='done')){MQ.push([t,h,b,who]);return null;}return _m(t,h,b,who);};}
 {const _e=sideExit;sideExit=function(){const r=_e.apply(this,arguments);setTimeout(()=>{if(!SIDE.on&&MQ.length&&!document.querySelector('.modal')){const m=MQ.shift();modal(...m);}},500);return r;};}
 // ---------- outcomes ----------
 function tourRest(){const P=PLAY;const B=P.ball;P.state='rest';const [cx,cz]=cupXZ();const lie=tlie(B.x,B.z);const total=Math.hypot(B.x-P.start.x,B.z-P.start.z);const left=Math.hypot(cx-B.x,cz-B.z);
@@ -3615,6 +3620,85 @@ function tourMap(full){const cvs=document.querySelector('#sidehud .tv-map');if(!
  const bp=P.ball?toM(P.ball.x,P.ball.z):toM(P.x,P.z);const cp=toM(cx,cz);g.strokeStyle='rgba(255,255,255,.8)';g.setLineDash([3,3]);g.beginPath();g.moveTo(...toM(P.x,P.z));const c=BAG[P.club];const d=c.putt?2:c.y/YD;g.lineTo(...toM(P.x+Math.cos(P.aim)*d,P.z-Math.sin(P.aim)*d));g.stroke();g.setLineDash([]);
  g.fillStyle='#d62828';g.fillRect(cp[0]-1,cp[1]-9,2,9);g.beginPath();g.moveTo(cp[0]+1,cp[1]-9);g.lineTo(cp[0]+7,cp[1]-7);g.lineTo(cp[0]+1,cp[1]-5);g.fill();g.fillStyle='#fff';g.strokeStyle='#000';g.beginPath();g.arc(bp[0],bp[1],3,0,7);g.fill();g.stroke();
  if(P.trace.length>1){g.strokeStyle='#ff6a2a';g.lineWidth=1.5;g.beginPath();P.trace.forEach((p,i)=>{const q=toM(p.x,p.z);i?g.lineTo(...q):g.moveTo(...q);});g.stroke();g.lineWidth=1;}}
+
+// intentional shot shape: curve the ball but start it on a line that brings it back to the target
+function tourShape(B,c,D,T0){const sh=PLAY.shape||0;if(!sh||c.putt)return;const k=0.32*D/T0*0.55;const end=side=>{const b=Object.assign({},B,{side});for(let i=0;i<900&&b.air;i++)tourFly(b,0.02);return [b.x,b.z];};
+ const a=end(B.side+sh*k),z=end(B.side);const ang=Math.atan2(a[1]-PLAY.z,a[0]-PLAY.x)-Math.atan2(z[1]-PLAY.z,z[0]-PLAY.x);const th=-ang*0.9,co=Math.cos(th),si=Math.sin(th);
+ const vx=B.vx*co-B.vz*si,vz=B.vx*si+B.vz*co;B.vx=vx;B.vz=vz;B.side+=sh*k;B.rollK=sh<0?1.25:0.8;}
+
+// ================= TOUR 2: full rounds, touch controls, shot shapes, TV booth, gallery, cup cam =================
+// ---------- shot shape button ----------
+const SHAPES={'-1':'DRAW','0':'STRAIGHT','1':'FADE'};
+{const _sa=sideAct;sideAct=function(a){if(SIDE.on==='play'&&a==='shape'){if(BAG[PLAY.club].putt)return;PLAY.shape=((PLAY.shape||0)+2)%3-1;sfx('click');return;}return _sa(a);};}
+{const _ok=SIDE.onKey;SIDE.onKey=k=>{if(SIDE.on==='play'&&k==='f'){sideAct('shape');return;}if(_ok)_ok(k);};}
+// ---------- full round ----------
+const ROUND={on:0};
+function roundStart(n){const vh=S.holes.filter(h=>h.valid).slice(0,n||18);if(!vh.length)return;MATCH.on=0;Object.assign(ROUND,{on:1,holes:vh.map(h=>S.holes.indexOf(h)),i:0,me:[]});news(`${S.owner?esc(S.owner.name):'The owner'} tees it up for a ${vh.length}-hole round.`,null);playStart(ROUND.holes[0]);}
+function roundPars(){return ROUND.holes.map(i=>holePar(S.holes[i]));}
+function roundToPar(){const p=roundPars();let t=0;ROUND.me.forEach((s,k)=>t+=s-p[k]);return t;}
+function roundCard(){const H=ROUND.holes,p=roundPars();const rows=[];for(let a=0;a<H.length;a+=9){const sl=H.slice(a,a+9);rows.push(`<table class="mt-card"><tr><th>Hole</th>${sl.map(h=>`<th>${h+1}</th>`).join('')}</tr><tr><td>Par</td>${sl.map((h,k)=>`<td>${p[a+k]}</td>`).join('')}</tr><tr><td>You</td>${sl.map((h,k)=>{const s=ROUND.me[a+k];return `<td class="${s<p[a+k]?'pos':s>p[a+k]?'neg':''}">${s??''}</td>`;}).join('')}</tr></table>`);}return rows.join('');}
+{const _pf=playFinish;playFinish=function(n){if(!ROUND.on)return _pf(n);const P=PLAY;const sd=S.side;sd.plays++;if(n<=P.par)sd._parToday=1;P.state='done';
+ const old=sd.rec[P.h.id];if(old==null||n<old)sd.rec[P.h.id]=n;if(n===1){sd.hio++;S.money+=25000;S.fin.cur.events=(S.fin.cur.events||0)+25000;S.rating=Math.min(1000,S.rating+15);news(`${S.owner?esc(S.owner.name):'The owner'} aced hole ${P.hi+1} mid-round!`,null);}
+ ROUND.me[ROUND.i]=n;ROUND.i++;const tp=roundToPar();sideMsg(`Hole ${P.hi+1}: ${n} · Round ${fmtPar(tp)} thru ${ROUND.i}`,3200);
+ if(ROUND.i<ROUND.holes.length){setTimeout(()=>{playEnd();SIDE.on=null;playStart(ROUND.holes[ROUND.i]);},2800);return;}
+ const tot=ROUND.me.reduce((a,b)=>a+b,0);const key=String(ROUND.holes.length);sd.bestRound=sd.bestRound||{};const best=sd.bestRound[key];const isBest=best==null||tp<best;if(isBest)sd.bestRound[key]=tp;
+ let prize=tp<0?-tp*4000*(ROUND.holes.length/9):0;if(prize){S.money+=prize;S.fin.cur.events=(S.fin.cur.events||0)+prize;}const rep=(tp<0?Math.min(12,-tp*2):0)+(isBest&&best!=null?3:0);if(rep)S.rating=Math.min(1000,S.rating+rep);const xp=150+Math.max(0,-tp)*80;
+ if(tp<0){celebrate(P.x,P.z,1);news(`${S.owner?esc(S.owner.name):'The owner'} signs for a ${fmtPar(tp)} round. Members are buzzing.`,null);}ROUND.on=0;
+ setTimeout(()=>{modal(`Round complete · ${tot} (${fmtPar(tp)})`,roundCard()+`${isBest?'<p class="pos"><b>New best round!</b></p>':`<p>Your best: ${fmtPar(best)}</p>`}${prize?`<p>Prize money: <b class="pos">${money(prize)}</b></p>`:''}${rep?`<p>+${rep} reputation</p>`:''}`,[['Play again',()=>{sideExit();setTimeout(playMenu,200);}],['Back to the course',()=>sideExit()]]);addXP(xp);},1200);};}
+{const _pm=playMenu;playMenu=function(){_pm();setTimeout(()=>{const box=document.querySelector('.modal .mt-box');if(!box||document.querySelector('[data-rd]'))return;const vh=S.holes.filter(h=>h.valid);const sd=sideInit();const br=sd.bestRound||{};
+ const d=document.createElement('div');d.className='mt-box';d.innerHTML=`<b>⛳ Play a full round</b><small>Stroke play, every hole in order, with a TV scorecard. Under par pays out.</small><div class="row">${vh.length>9?`<button class="btn sm" data-rd="9">Front 9${br['9']!=null?` · best ${fmtPar(br['9'])}`:''}</button>`:''}<button class="btn sm" data-rd="${Math.min(18,vh.length)}">${Math.min(18,vh.length)} holes${br[String(Math.min(18,vh.length))]!=null?` · best ${fmtPar(br[String(Math.min(18,vh.length))])}`:''}</button></div>`;
+ box.parentNode.insertBefore(d,box);d.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.modal').forEach(m=>m.remove());roundStart(+b.dataset.rd);});},80);};}
+// ---------- HUD additions ----------
+{const _ps=playStart;playStart=function(i){_ps(i);const H=document.getElementById('sidehud');if(!H||SIDE.on!=='play')return;PLAY.shape=PLAY.shape||0;
+ const bot=H.querySelector('.tv-bot');if(bot){const s=document.createElement('div');s.className='tv-shape';s.innerHTML='<button data-sa="shape"></button><small>SHOT</small>';bot.appendChild(s);}
+ const c=document.createElement('div');c.className='tv-com';H.appendChild(c);
+ const help=H.querySelector('.sh-help');if(help)help.textContent=(matchMedia('(pointer:coarse)').matches?'Drag to aim · tap to swing (start, power, accuracy)':'← → aim · ↑ ↓ club · F shot shape · Space: start, power, accuracy · Esc exit');
+ if(ROUND.on&&ROUND.i===0)setTimeout(()=>sideMsg(`Round of ${ROUND.holes.length} · Hole 1`,2600),300);};}
+{const _th=tourHUD;tourHUD=function(){_th();const H=document.getElementById('sidehud');if(!H)return;const P=PLAY;
+ const sb=H.querySelector('.tv-shape button');if(sb){const v=BAG[P.club].putt?'—':SHAPES[String(P.shape||0)];if(sb._v!==v){sb._v=v;sb.textContent=v;}}
+ if(ROUND.on){const sc=H.querySelector('.tv-sc'),th=H.querySelector('.tv-thru');const v=fmtPar(roundToPar());if(sc&&sc._v!==v){sc._v=v;sc.innerHTML=v;}const t=`THRU ${ROUND.i} · STROKE ${P.strokes+1}`;if(th&&th._v!==t){th._v=t;th.innerHTML=t;}}};}
+// ---------- touch and mouse: drag to aim, tap to swing ----------
+{const isCv=e=>e.target&&(e.target.id==='gl'||e.target.id==='cv');
+ addEventListener('pointerdown',e=>{if(SIDE.on!=='play'||!isCv(e))return;e.stopImmediatePropagation();e.preventDefault();TP.pd={x:e.clientX,aim:PLAY.aim,moved:0,id:e.pointerId};},true);
+ addEventListener('pointermove',e=>{if(SIDE.on!=='play'||!TP.pd)return;e.stopImmediatePropagation();const dx=e.clientX-TP.pd.x;if(Math.abs(dx)>8)TP.pd.moved=1;const st=PLAY.state;if(TP.pd.moved&&(st==='aim'))PLAY.aim=TP.pd.aim-dx*(BAG[PLAY.club].putt?0.0018:0.004);},true);
+ addEventListener('pointerup',e=>{if(SIDE.on!=='play'||!TP.pd)return;e.stopImmediatePropagation();const m=TP.pd.moved;TP.pd=null;if(!m)playSwingKey();},true);
+ addEventListener('pointercancel',()=>{TP.pd=null;},true);}
+// ---------- TV booth commentary ----------
+const BOOTH={long:["Smoked it. Right down the middle.","That's a big one, and it's found the short grass.","Perfect position off the tee."],fair:["In the fairway. Nice and tidy.","Good contact. Good spot.","Plays it safe and finds the fairway."],
+ rough:["Just into the rough. Tricky lie.","That one leaked into the rough.","Not ideal. The ball's sitting down in there."],deep:["Oh, that's in the thick stuff.","Big trouble. Deep rough."],sand:["Found the sand.","That's in the bunker. Needs a good splash."],
+ gir:["Green in regulation.","Puts it on the dance floor.","Safely on. Now let's see the putter."],close:["Stuck it! That's close.","Oh, what a shot. Kick-in range.","Darts it at the flag!"],spin:["Look at the spin on that! Zips right back.","Lands and checks up. Beautiful."],
+ short:["Left it short. Never up, never in.","Didn't get there."],long:["Too firm. Runs well by.","Bit of a charge on that one."],lip:["Lips out! So close.","Burns the edge!"],wet:["Oh no, that's wet.","Splash. That's going to cost a stroke."],ob:["That's gone. Out of bounds.","Way left of anything. That's out."],
+ drain:["Drains it from distance! Listen to that crowd!","Center cut. What a putt!"],ace:["HOLE IN ONE! Unbelievable!"],eagle:["Eagle! That's sensational golf."],birdie:["Birdie! That's what we came to see.","Rolls it in for birdie."],par:["Solid par.","Par. Nothing wrong with that."],bogey:["Drops a shot there.","Bogey. Has to bounce back."]};
+function tourSay(k){const L=BOOTH[k];if(!L)return;const el=document.querySelector('#sidehud .tv-com');if(!el)return;el.innerHTML=`<b>BOOTH</b> ${L[Math.floor(Math.random()*L.length)]}`;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3600);
+ if(/long|close|spin|drain|ace|eagle|birdie|gir/.test(k)){TP.cheerUntil=performance.now()+2600;sfx(k==='gir'?'clap':'cheer');}}
+{const _hit=tourHit;tourHit=function(){const [cx,cz]=cupXZ();TP.pre={left:Math.hypot(cx-PLAY.x,cz-PLAY.z),putt:!!BAG[PLAY.club].putt,first:PLAY.strokes===0,par:PLAY.par};return _hit();};}
+{const _r=tourRest;tourRest=function(){const P=PLAY,B=P.ball;const [cx,cz]=cupXZ();const t=tileAt(B.x,B.z);const left=Math.hypot(cx-B.x,cz-B.z);const pre=TP.pre||{};const carry=P.carry*YD;const back=B.backspun;_r();
+ if(pre.putt){if(left<0.35&&left<pre.left*0.25&&pre.left>0.6)tourSay('lip');else{const prog=(B.x-P.start.x)*(cx-P.start.x)+(B.z-P.start.z)*(cz-P.start.z);tourSay(prog/Math.max(0.01,pre.left*pre.left)<1?'short':'long');}return;}
+ if(t===T.GREEN){tourSay(left*YD*3<9?'close':back?'spin':'gir');return;}if(left*YD*3<9){tourSay('close');return;}
+ if(t===T.BUNKER)tourSay('sand');else if(t===T.LONG)tourSay('deep');else if(t===T.ROUGH)tourSay('rough');else if(t===T.FAIRWAY)tourSay(pre.first&&carry>=240?'long':'fair');};}
+{const _p=tourPenalty;tourPenalty=function(why){tourSay(/Water/.test(why)?'wet':'ob');return _p(why);};}
+{const _h=tourHoled;tourHoled=function(){const P=PLAY,pre=TP.pre||{};const n=P.strokes,rel=n-P.par;_h();TP.cupCam=1;
+ tourSay(n===1?'ace':pre.putt&&pre.left*YD*3>=15?'drain':rel<=-2?'eagle':rel===-1?'birdie':rel===0?'par':'bogey');if(rel<0||n===1)TP.cheerUntil=performance.now()+3500;};}
+// ---------- cup cam after holing out ----------
+{const _c=tourCam;tourCam=function(dt,bx,by,bz){const P=PLAY;if(P.state==='done'&&TP.cupCam){const [cx,cz]=cupXZ();const cy=hAt(cx,cz);const a=P.aim+Math.PI*0.15;SIDE.cam={tx:cx,ty:cy+0.04,tz:cz,px:cx-Math.cos(a)*0.75,py:cy+0.22,pz:cz+Math.sin(a)*0.75,stiff:2.5};return;}TP.cupCam=0;return _c(dt,bx,by,bz);};}
+// ---------- gallery around the green ----------
+{const _b=tourBuild;tourBuild=function(){_b();if(V3.flags)V3.flags.visible=false;try{tourGallery();}catch(e){console.error(e);}};}
+function tourGallery(){const [cx,cz]=cupXZ();const n=Math.max(10,Math.min(70,10+Math.floor((S.rating||0)/14)));const spots=[];
+ for(let k=0;k<n*6&&spots.length<n;k++){const a=Math.random()*Math.PI*2,r=2.6+Math.random()*1.4;const x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;const t=tileAt(x,z);if(t<0||t===T.WATER||t===T.GREEN||t===T.BUNKER||t===T.TEE)continue;if(Math.hypot(x-PLAY.x,z-PLAY.z)<1.2)continue;spots.push([x,z,Math.random()*6.28]);}
+ const body=new THREE.CylinderGeometry(0.035,0.045,0.2,7);body.translate(0,0.1,0);const head=new THREE.SphereGeometry(0.03,8,6);head.translate(0,0.235,0);
+ const bm=new THREE.InstancedMesh(body,new THREE.MeshStandardMaterial({roughness:0.8}),spots.length),hm=new THREE.InstancedMesh(head,new THREE.MeshStandardMaterial({roughness:0.7}),spots.length);
+ const cols=['#1f3a5f','#c0392b','#f4f4f0','#2e7d32','#f2c94c','#6c4ab6','#e67e22','#34495e','#ff8fab','#16a085'],skins=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'];const c=new THREE.Color();
+ TP.gal=spots.map((s,i)=>{c.set(cols[i%cols.length]);bm.setColorAt(i,c);c.set(skins[(i*7)%skins.length]);hm.setColorAt(i,c);return {x:s[0],z:s[1],y:hAt(s[0],s[1]),ph:Math.random()*6.28};});
+ bm.castShadow=true;TP.galB=bm;TP.galH=hm;TP.root.add(bm);TP.root.add(hm);tourGalleryPose(0);
+ // gallery rope
+ const pts=[];for(let k=0;k<=64;k++){const a=k/64*Math.PI*2;const x=cx+Math.cos(a)*2.4,z=cz+Math.sin(a)*2.4;pts.push(new THREE.Vector3(x,hAt(x,z)+0.12,z));}
+ TP.root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xf2d24c})));}
+function tourGalleryPose(now){if(!TP.gal)return;const d=new THREE.Object3D();const [cx,cz]=cupXZ();const cheer=TP.cheerUntil&&now<TP.cheerUntil;
+ TP.gal.forEach((g,i)=>{const j=cheer?Math.abs(Math.sin(now/120+g.ph))*0.06:0;d.position.set(g.x,g.y+j,g.z);d.rotation.set(0,Math.atan2(cx-g.x,cz-g.z),0);d.updateMatrix();TP.galB.setMatrixAt(i,d.matrix);TP.galH.setMatrixAt(i,d.matrix);});
+ TP.galB.instanceMatrix.needsUpdate=true;TP.galH.instanceMatrix.needsUpdate=true;}
+{const _s=playStep;playStep=function(dt){_s(dt);const now=performance.now();if(TP.cheerUntil&&(now<TP.cheerUntil+200))tourGalleryPose(now);};}
+// round/match should never leave a stale cup cam or cheer
+{const _e=playEnd;playEnd=function(){if(V3.flags)V3.flags.visible=true;TP.cupCam=0;TP.cheerUntil=0;TP.gal=null;return _e();};}
 
 // ================= STORIES: a recurring cast with arcs, choices and consequences =================
 // Each arc is a short serial. A chapter opens with a "phone call" card, sets a visible goal, and pays off with a reward
